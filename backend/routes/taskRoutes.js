@@ -5,151 +5,234 @@ const Task = require("../models/Task");
 
 const router = express.Router();
 
+// ------------------------------
 // CREATE TASK
-router.post("/", async (req, res) => {
+// ------------------------------
+
+router.post("/", async (req, res, next) => {
     try {
         const task = await Task.create(req.body);
 
         res.status(201).json({
+            success: true,
             message: "Task created successfully",
             task
         });
     } catch (error) {
-        res.status(400).json({
-            message: error.message
-        });
+        next(error);
     }
 });
 
-// CALENDAR - MUST BE BEFORE /:id
-router.get("/calendar", async (req, res) => {
+// ------------------------------
+// CALENDAR
+// IMPORTANT: Keep this route before /:id
+// ------------------------------
+
+router.get("/calendar", async (req, res, next) => {
     try {
         const { month } = req.query;
 
-        if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+        if (!month || !/^\d{4}-\d{2}$/.test(month)) {
             return res.status(400).json({
-                message: "Invalid month. Use YYYY-MM format."
+                success: false,
+                message: "Please provide a valid month (YYYY-MM)"
             });
         }
 
         const [year, monthNumber] = month.split("-").map(Number);
 
-        const startDate = new Date(
-            Date.UTC(year, monthNumber - 1, 1)
-        );
+        if (monthNumber < 1 || monthNumber > 12) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid month"
+            });
+        }
 
-        const endDate = new Date(
-            Date.UTC(year, monthNumber, 1)
-        );
+        const startDate = new Date(Date.UTC(year, monthNumber - 1, 1));
+        const endDate = new Date(Date.UTC(year, monthNumber, 1));
 
         const tasks = await Task.find({
             dueDate: {
                 $gte: startDate,
                 $lt: endDate
             }
-        }).sort({ dueDate: 1 });
+        }).sort({ dueDate: 1, createdAt: -1 });
 
         res.status(200).json({
+            success: true,
             month,
             totalTasks: tasks.length,
             tasks
         });
     } catch (error) {
-        res.status(500).json({
-            message: error.message
-        });
+        next(error);
     }
 });
 
-// GET ALL TASKS + SEARCH + FILTERS + PAGINATION
-router.get("/", async (req, res) => {
-    try {
-        const page = Math.max(1, Number(req.query.page) || 1);
-        const limit = Math.min(
-            100,
-            Math.max(1, Number(req.query.limit) || 10)
-        );
+// ------------------------------
+// GET TASKS WITH GLOBAL SORTING
+// ------------------------------
 
-        const { completed, search, priority, category } = req.query;
+router.get("/", async (req, res, next) => {
+    try {
+        let {
+            page = 1,
+            limit = 5,
+            search,
+            status,
+            completed,
+            priority,
+            category,
+            sort = "newest"
+        } = req.query;
+
+        page = Math.max(1, parseInt(page, 10) || 1);
+        limit = Math.min(100, Math.max(1, parseInt(limit, 10) || 5));
 
         const filter = {};
 
-        if (completed === "true") {
-            filter.completed = true;
-        } else if (completed === "false") {
-            filter.completed = false;
-        }
-
-        if (search) {
+        // Search by title
+        if (search && search.trim()) {
             filter.title = {
-                $regex: search,
+                $regex: search.trim(),
                 $options: "i"
             };
         }
 
-        if (priority) {
+        // Status filter
+        if (status === "completed" || completed === "true") {
+            filter.completed = true;
+        } else if (status === "pending" || completed === "false") {
+            filter.completed = false;
+        }
+
+        // Priority filter
+        if (priority && priority !== "all") {
             filter.priority = priority;
         }
 
-        if (category) {
+        // Category filter
+        if (category && category !== "all") {
             filter.category = category;
         }
 
-        const totalTasks = await Task.countDocuments(filter);
+        // Global sorting
+        const sortOptions = {
+            newest: { createdAt: -1 },
+            oldest: { createdAt: 1 },
+            dueDate: { dueDate: 1, createdAt: -1 },
+            priority: {
+                priorityRank: 1,
+                createdAt: -1
+            },
+            alphabetical: { title: 1 }
+        };
 
-        const tasks = await Task.find(filter)
-            .sort({ createdAt: -1 })
-            .skip((page - 1) * limit)
-            .limit(limit);
+        if (!sortOptions[sort]) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid sort option"
+            });
+        }
+
+        let tasks;
+        let totalTasks;
+
+        totalTasks = await Task.countDocuments(filter);
+
+        if (sort === "priority") {
+            // Sort High, Medium, Low globally in MongoDB
+            tasks = await Task.aggregate([
+                { $match: filter },
+                {
+                    $addFields: {
+                        priorityRank: {
+                            $switch: {
+                                branches: [
+                                    {
+                                        case: { $eq: ["$priority", "High"] },
+                                        then: 1
+                                    },
+                                    {
+                                        case: { $eq: ["$priority", "Medium"] },
+                                        then: 2
+                                    },
+                                    {
+                                        case: { $eq: ["$priority", "Low"] },
+                                        then: 3
+                                    }
+                                ],
+                                default: 4
+                            }
+                        }
+                    }
+                },
+                { $sort: { priorityRank: 1, createdAt: -1 } },
+                { $skip: (page - 1) * limit },
+                { $limit: limit },
+                { $project: { priorityRank: 0 } }
+            ]);
+        } else {
+            tasks = await Task.find(filter)
+                .sort(sortOptions[sort])
+                .skip((page - 1) * limit)
+                .limit(limit);
+        }
 
         res.status(200).json({
+            success: true,
             tasks,
             currentPage: page,
-            totalPages: Math.ceil(totalTasks / limit),
+            totalPages: Math.ceil(totalTasks / limit) || 1,
             totalTasks,
-            limit
+            limit,
+            sort
         });
     } catch (error) {
-        res.status(500).json({
-            message: error.message
-        });
+        next(error);
     }
 });
 
+// ------------------------------
 // GET ONE TASK
-router.get("/:id", async (req, res) => {
-    try {
-        const { id } = req.params;
+// ------------------------------
 
-        if (!mongoose.isValidObjectId(id)) {
+router.get("/:id", async (req, res, next) => {
+    try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
             return res.status(400).json({
+                success: false,
                 message: "Invalid task ID"
             });
         }
 
-        const task = await Task.findById(id);
+        const task = await Task.findById(req.params.id);
 
         if (!task) {
             return res.status(404).json({
+                success: false,
                 message: "Task not found"
             });
         }
 
-        res.status(200).json(task);
-    } catch (error) {
-        res.status(500).json({
-            message: error.message
+        res.status(200).json({
+            success: true,
+            task
         });
+    } catch (error) {
+        next(error);
     }
 });
 
+// ------------------------------
 // UPDATE TASK
-router.put("/:id", async (req, res) => {
-    try {
-        const { id } = req.params;
+// ------------------------------
 
-        if (!mongoose.isValidObjectId(id)) {
+router.put("/:id", async (req, res, next) => {
+    try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
             return res.status(400).json({
+                success: false,
                 message: "Invalid task ID"
             });
         }
@@ -166,13 +249,13 @@ router.put("/:id", async (req, res) => {
         const updates = {};
 
         allowedFields.forEach((field) => {
-            if (req.body[field] !== undefined) {
+            if (Object.prototype.hasOwnProperty.call(req.body, field)) {
                 updates[field] = req.body[field];
             }
         });
 
         const task = await Task.findByIdAndUpdate(
-            id,
+            req.params.id,
             updates,
             {
                 new: true,
@@ -182,47 +265,49 @@ router.put("/:id", async (req, res) => {
 
         if (!task) {
             return res.status(404).json({
+                success: false,
                 message: "Task not found"
             });
         }
 
         res.status(200).json({
+            success: true,
             message: "Task updated successfully",
             task
         });
     } catch (error) {
-        res.status(400).json({
-            message: error.message
-        });
+        next(error);
     }
 });
 
+// ------------------------------
 // DELETE TASK
-router.delete("/:id", async (req, res) => {
-    try {
-        const { id } = req.params;
+// ------------------------------
 
-        if (!mongoose.isValidObjectId(id)) {
+router.delete("/:id", async (req, res, next) => {
+    try {
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
             return res.status(400).json({
+                success: false,
                 message: "Invalid task ID"
             });
         }
 
-        const task = await Task.findByIdAndDelete(id);
+        const task = await Task.findByIdAndDelete(req.params.id);
 
         if (!task) {
             return res.status(404).json({
+                success: false,
                 message: "Task not found"
             });
         }
 
         res.status(200).json({
+            success: true,
             message: "Task deleted successfully"
         });
     } catch (error) {
-        res.status(500).json({
-            message: error.message
-        });
+        next(error);
     }
 });
 

@@ -39,8 +39,6 @@ const categoryFilter = $("categoryFilter");
 // ------------------------------
 
 function createSortControl() {
-    if (sortSelect) return;
-
     const wrapper = document.createElement("div");
 
     wrapper.id = "sortWrapper";
@@ -55,7 +53,6 @@ function createSortControl() {
     });
 
     const label = document.createElement("label");
-
     label.textContent = "Sort by:";
     label.htmlFor = "sortSelect";
 
@@ -70,6 +67,7 @@ function createSortControl() {
 
     const options = [
         { value: "newest", text: "Newest first" },
+        { value: "oldest", text: "Oldest first" },
         { value: "dueDate", text: "Due date" },
         { value: "priority", text: "Priority" },
         { value: "alphabetical", text: "Alphabetical (A-Z)" }
@@ -91,7 +89,6 @@ function createSortControl() {
         fontSize: "13px",
         fontWeight: "600",
         cursor: "pointer",
-        outline: "none",
         minWidth: "170px"
     });
 
@@ -99,87 +96,20 @@ function createSortControl() {
 
     sortSelect.addEventListener("change", () => {
         currentSort = sortSelect.value;
-        sortTasks();
+        currentPage = 1;
         getTasks();
     });
 
     wrapper.append(label, sortSelect);
-
-    taskContainer.parentNode.insertBefore(
-        wrapper,
-        taskContainer
-    );
+    taskContainer.parentNode.insertBefore(wrapper, taskContainer);
 }
 
 // ------------------------------
-// SORT TASKS
-// ------------------------------
-
-function sortTasks() {
-    // Sorting is applied to the tasks displayed
-    // on the current page.
-
-    return;
-}
-
-function sortTaskList(tasks) {
-    const sortedTasks = [...tasks];
-
-    const priorityOrder = {
-        High: 1,
-        Medium: 2,
-        Low: 3
-    };
-
-    switch (currentSort) {
-        case "dueDate":
-            sortedTasks.sort((a, b) => {
-                if (!a.dueDate && !b.dueDate) return 0;
-                if (!a.dueDate) return 1;
-                if (!b.dueDate) return -1;
-
-                return new Date(a.dueDate) - new Date(b.dueDate);
-            });
-            break;
-
-        case "priority":
-            sortedTasks.sort((a, b) => {
-                const priorityA = priorityOrder[a.priority] || 4;
-                const priorityB = priorityOrder[b.priority] || 4;
-
-                return priorityA - priorityB;
-            });
-            break;
-
-        case "alphabetical":
-            sortedTasks.sort((a, b) => {
-                return (a.title || "").localeCompare(
-                    b.title || "",
-                    undefined,
-                    { sensitivity: "base" }
-                );
-            });
-            break;
-
-        case "newest":
-        default:
-            sortedTasks.sort((a, b) => {
-                return new Date(b.createdAt || 0) -
-                    new Date(a.createdAt || 0);
-            });
-            break;
-    }
-
-    return sortedTasks;
-}
-
-// ------------------------------
-// NOTIFICATION SYSTEM
+// NOTIFICATIONS
 // ------------------------------
 
 function createNotificationContainer() {
     toastContainer = document.createElement("div");
-
     toastContainer.id = "toastContainer";
 
     Object.assign(toastContainer.style, {
@@ -198,9 +128,7 @@ function createNotificationContainer() {
 }
 
 function showToast(message, type = "success") {
-    if (!toastContainer) {
-        createNotificationContainer();
-    }
+    if (!toastContainer) createNotificationContainer();
 
     const colors = {
         success: {
@@ -224,7 +152,6 @@ function showToast(message, type = "success") {
     };
 
     const style = colors[type] || colors.info;
-
     const toast = document.createElement("div");
 
     Object.assign(toast.style, {
@@ -278,9 +205,7 @@ function showToast(message, type = "success") {
         padding: "0 3px"
     });
 
-    closeButton.addEventListener("click", () => {
-        removeToast(toast);
-    });
+    closeButton.addEventListener("click", () => removeToast(toast));
 
     toast.append(icon, text, closeButton);
     toastContainer.appendChild(toast);
@@ -290,21 +215,13 @@ function showToast(message, type = "success") {
         toast.style.transform = "translateX(0)";
     });
 
-    let timeout = setTimeout(() => {
-        removeToast(toast);
-    }, 3500);
+    let timeout = setTimeout(() => removeToast(toast), 3500);
 
-    toast.addEventListener("mouseenter", () => {
-        clearTimeout(timeout);
-    });
+    toast.addEventListener("mouseenter", () => clearTimeout(timeout));
 
     toast.addEventListener("mouseleave", () => {
-        timeout = setTimeout(() => {
-            removeToast(toast);
-        }, 1500);
+        timeout = setTimeout(() => removeToast(toast), 1500);
     });
-
-    return toast;
 }
 
 function removeToast(toast) {
@@ -313,13 +230,11 @@ function removeToast(toast) {
     toast.style.opacity = "0";
     toast.style.transform = "translateX(20px)";
 
-    setTimeout(() => {
-        toast.remove();
-    }, 250);
+    setTimeout(() => toast.remove(), 250);
 }
 
 // ------------------------------
-// CUSTOM CONFIRMATION DIALOG
+// CONFIRMATION DIALOG
 // ------------------------------
 
 function confirmDialog(message) {
@@ -428,24 +343,15 @@ function confirmDialog(message) {
             resolve(result);
         }
 
-        const escapeHandler = (event) => {
-            if (event.key === "Escape") {
-                closeDialog(false);
-            }
-        };
+        function escapeHandler(event) {
+            if (event.key === "Escape") closeDialog(false);
+        }
 
-        cancelButton.addEventListener("click", () => {
-            closeDialog(false);
-        });
-
-        deleteButton.addEventListener("click", () => {
-            closeDialog(true);
-        });
+        cancelButton.addEventListener("click", () => closeDialog(false));
+        deleteButton.addEventListener("click", () => closeDialog(true));
 
         overlay.addEventListener("click", (event) => {
-            if (event.target === overlay) {
-                closeDialog(false);
-            }
+            if (event.target === overlay) closeDialog(false);
         });
 
         document.addEventListener("keydown", escapeHandler);
@@ -514,9 +420,7 @@ function showModal(modal) {
         'input:not([type="hidden"]), textarea, select'
     );
 
-    if (firstInput) {
-        setTimeout(() => firstInput.focus(), 100);
-    }
+    if (firstInput) setTimeout(() => firstInput.focus(), 100);
 }
 
 function hideModal(modal) {
@@ -557,9 +461,7 @@ async function apiRequest(url, options = {}) {
     }
 
     if (!response.ok) {
-        throw new Error(
-            data.message || `Request failed (${response.status})`
-        );
+        throw new Error(data.message || `Request failed (${response.status})`);
     }
 
     return data;
@@ -571,17 +473,12 @@ async function apiRequest(url, options = {}) {
 
 async function loadStatistics() {
     try {
-        const data = await apiRequest(
-            `${API_URL}?page=1&limit=100`
-        );
+        const data = await apiRequest(`${API_URL}?page=1&limit=100`);
 
         const tasks = data.tasks || [];
         const total = data.totalTasks ?? tasks.length;
 
-        const completed = tasks.filter(
-            (task) => task.completed
-        ).length;
-
+        const completed = tasks.filter((task) => task.completed).length;
         const pending = Math.max(0, total - completed);
 
         const rate = total > 0
@@ -592,14 +489,13 @@ async function loadStatistics() {
         $("completedTasks").textContent = completed;
         $("pendingTasks").textContent = pending;
         $("completionRate").textContent = `${rate}%`;
-
     } catch (error) {
         console.error("Statistics error:", error);
     }
 }
 
 // ------------------------------
-// GET AND DISPLAY TASKS
+// GET TASKS
 // ------------------------------
 
 async function getTasks() {
@@ -612,7 +508,8 @@ async function getTasks() {
 
     const params = new URLSearchParams({
         page: currentPage,
-        limit: PAGE_LIMIT
+        limit: PAGE_LIMIT,
+        sort: currentSort
     });
 
     const search = searchInput.value.trim();
@@ -629,7 +526,6 @@ async function getTasks() {
         const data = await apiRequest(`${API_URL}?${params}`);
 
         const tasks = data.tasks || [];
-
         totalPages = data.totalPages || 1;
 
         if (currentPage > totalPages) {
@@ -638,14 +534,11 @@ async function getTasks() {
             return getTasks();
         }
 
-        renderTasks(sortTaskList(tasks));
+        renderTasks(tasks);
 
-        $("pageInfo").textContent =
-            `Page ${currentPage} of ${totalPages}`;
-
+        $("pageInfo").textContent = `Page ${currentPage} of ${totalPages}`;
         $("previousBtn").disabled = currentPage <= 1;
         $("nextBtn").disabled = currentPage >= totalPages;
-
     } catch (error) {
         console.error("Get tasks error:", error);
 
@@ -661,6 +554,10 @@ async function getTasks() {
 
     await loadStatistics();
 }
+
+// ------------------------------
+// RENDER TASKS
+// ------------------------------
 
 function renderTasks(tasks) {
     if (!tasks.length) {
@@ -734,30 +631,21 @@ function renderTasks(tasks) {
 }
 
 // ------------------------------
-// CREATE TASK MODAL
+// CREATE TASK
 // ------------------------------
 
 createTaskBtn.addEventListener("click", () => {
     taskForm.reset();
-
     $("priority").value = "Medium";
     $("category").value = "Other";
-
     showModal(createModal);
 });
 
-closeCreateModal.addEventListener("click", () => {
-    hideModal(createModal);
-});
-
-cancelCreate.addEventListener("click", () => {
-    hideModal(createModal);
-});
+closeCreateModal.addEventListener("click", () => hideModal(createModal));
+cancelCreate.addEventListener("click", () => hideModal(createModal));
 
 createModal.addEventListener("click", (event) => {
-    if (event.target === createModal) {
-        hideModal(createModal);
-    }
+    if (event.target === createModal) hideModal(createModal);
 });
 
 taskForm.addEventListener("submit", async (event) => {
@@ -789,14 +677,12 @@ taskForm.addEventListener("submit", async (event) => {
 
         taskForm.reset();
         hideModal(createModal);
-
         currentPage = 1;
 
         await getTasks();
         await loadCalendar();
 
-        showToast("Task created successfully!", "success");
-
+        showToast("Task created successfully!");
     } catch (error) {
         console.error("Create task error:", error);
         showToast(error.message, "error");
@@ -823,25 +709,17 @@ async function openEditModal(id) {
         $("editDueDate").value = getDateInputValue(task.dueDate);
 
         showModal(editModal);
-
     } catch (error) {
         console.error("Open edit error:", error);
         showToast(error.message, "error");
     }
 }
 
-$("closeModal").addEventListener("click", () => {
-    hideModal(editModal);
-});
-
-$("cancelEdit").addEventListener("click", () => {
-    hideModal(editModal);
-});
+$("closeModal").addEventListener("click", () => hideModal(editModal));
+$("cancelEdit").addEventListener("click", () => hideModal(editModal));
 
 editModal.addEventListener("click", (event) => {
-    if (event.target === editModal) {
-        hideModal(editModal);
-    }
+    if (event.target === editModal) hideModal(editModal);
 });
 
 editTaskForm.addEventListener("submit", async (event) => {
@@ -868,8 +746,7 @@ editTaskForm.addEventListener("submit", async (event) => {
         await getTasks();
         await loadCalendar();
 
-        showToast("Task updated successfully!", "success");
-
+        showToast("Task updated successfully!");
     } catch (error) {
         console.error("Update task error:", error);
         showToast(error.message, "error");
@@ -893,10 +770,8 @@ async function toggleTask(id, completed) {
         showToast(
             completed
                 ? "Task marked as completed!"
-                : "Task marked as pending.",
-            "success"
+                : "Task marked as pending."
         );
-
     } catch (error) {
         console.error("Toggle task error:", error);
         showToast(error.message, "error");
@@ -923,8 +798,7 @@ async function deleteTask(id) {
         await getTasks();
         await loadCalendar();
 
-        showToast("Task deleted successfully!", "success");
-
+        showToast("Task deleted successfully!");
     } catch (error) {
         console.error("Delete task error:", error);
         showToast(error.message, "error");
@@ -999,14 +873,10 @@ async function loadCalendar() {
         );
 
         calendarTasks = data.tasks || [];
-
         renderCalendar();
-
     } catch (error) {
         console.error("Calendar error:", error);
-
-        $("calendarMessage").textContent =
-            "Unable to load calendar tasks.";
+        $("calendarMessage").textContent = "Unable to load calendar tasks.";
     }
 }
 
@@ -1050,9 +920,7 @@ function renderCalendar() {
         const dayCell = document.createElement("div");
         dayCell.className = "calendar-day";
 
-        if (dateString === todayString) {
-            dayCell.classList.add("today");
-        }
+        if (dateString === todayString) dayCell.classList.add("today");
 
         const dayNumber = document.createElement("div");
         dayNumber.className = "day-number";
@@ -1062,13 +930,11 @@ function renderCalendar() {
 
         const tasksForDay = calendarTasks.filter((task) => {
             if (!task.dueDate) return false;
-
             return getDateInputValue(task.dueDate) === dateString;
         });
 
         tasksForDay.forEach((task) => {
             const taskButton = document.createElement("button");
-
             taskButton.className = "calendar-task";
 
             if (task.completed) {
@@ -1114,7 +980,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 // ------------------------------
-// INITIALIZE APP
+// INITIALIZE
 // ------------------------------
 
 function updateTodayLabel() {
