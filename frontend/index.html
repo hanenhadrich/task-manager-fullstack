@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskFlow | Task Management</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app-layout">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">T</div>
+            <span>TaskFlow</span>
+        </div>
+
+        <p class="nav-label">WORKSPACE</p>
+
+        <nav>
+            <a href="#" class="nav-link active">
+                <span>▦</span> Dashboard
+            </a>
+            <a href="#tasks" class="nav-link">
+                <span>☷</span> My Tasks
+            </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="profile-avatar">H</div>
+            <div>
+                <strong>My Workspace</strong>
+                <small>Personal account</small>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <p class="breadcrumb">Workspace / Overview</p>
+                <h1>Dashboard</h1>
+            </div>
+            <div class="topbar-right">
+                <span class="today-label" id="todayLabel"></span>
+                <div class="user-avatar">H</div>
+            </div>
+        </header>
+
+        <section class="welcome-section">
+            <div>
+                <h2>Welcome back 👋</h2>
+                <p>Here's an overview of your productivity.</p>
+            </div>
+            <button class="primary-btn" onclick="document.getElementById('title').focus()">
+                + Create new task
+            </button>
+        </section>
+
+        <section class="stats-grid">
+
+            <article class="stat-card">
+                <div class="stat-icon purple">▦</div>
+                <p>Total Tasks</p>
+                <h2 id="totalTasks">0</h2>
+                <small>All your tasks</small>
+            </article>
+
+            <article class="stat-card">
+                <div class="stat-icon green">✓</div>
+                <p>Completed</p>
+                <h2 id="completedTasks">0</h2>
+                <small>Successfully finished</small>
+            </article>
+
+            <article class="stat-card">
+                <div class="stat-icon orange">◷</div>
+                <p>Pending</p>
+                <h2 id="pendingTasks">0</h2>
+                <small>Waiting to be done</small>
+            </article>
+
+            <article class="stat-card">
+                <div class="stat-icon blue">↗</div>
+                <p>Completion Rate</p>
+                <h2 id="completionRate">0%</h2>
+                <small>Overall progress</small>
+            </article>
+
+        </section>
+
+        <section class="content-card" id="tasks">
+
+            <div class="section-heading">
+                <div>
+                    <h2>My Tasks</h2>
+                    <p>Manage and track your daily activities.</p>
+                </div>
+            </div>
+
+            <form id="taskForm" class="task-form">
+                <input
+                    type="text"
+                    id="title"
+                    placeholder="Task title..."
+                    required
+                    minlength="3"
+                    maxlength="100"
+                >
+
+                <input
+                    type="text"
+                    id="description"
+                    placeholder="Description (optional)"
+                    maxlength="500"
+                >
+
+                <button type="submit" class="primary-btn">Add Task +</button>
+            </form>
+
+            <div class="toolbar">
+                <input
+                    type="search"
+                    id="searchInput"
+                    placeholder="⌕ Search tasks..."
+                >
+
+                <select id="statusFilter">
+                    <option value="all">All tasks</option>
+                    <option value="false">Pending</option>
+                    <option value="true">Completed</option>
+                </select>
+            </div>
+
+            <div id="taskContainer" class="task-container"></div>
+
+            <div class="pagination">
+                <button id="previousBtn" class="secondary-btn">Previous</button>
+                <span id="pageInfo">Page 1</span>
+                <button id="nextBtn" class="secondary-btn">Next</button>
+            </div>
+
+        </section>
+
+        <footer>
+            TaskFlow © 2026 · Stay organized, stay productive.
+        </footer>
+
+    </main>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
