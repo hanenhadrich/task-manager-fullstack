@@ -9,6 +9,8 @@
 </head>
 <body>
     <div class="app-layout">
+
+        <!-- SIDEBAR -->
         <aside class="sidebar">
             <a href="#" class="brand">
                 <span class="brand-icon">✓</span>
@@ -16,10 +18,17 @@
             </a>
 
             <p class="sidebar-label">WORKSPACE</p>
+
             <nav class="sidebar-nav">
-                <a class="nav-link active" href="#dashboard"><span>▦</span> Dashboard</a>
-                <a class="nav-link" href="#tasks"><span>☑</span> My Tasks</a>
-                <a class="nav-link" href="#calendar"><span>▦</span> Calendar</a>
+                <a class="nav-link active" href="#dashboard">
+                    <span>▦</span> Dashboard
+                </a>
+                <a class="nav-link" href="#tasks">
+                    <span>☑</span> My Tasks
+                </a>
+                <a class="nav-link" href="#calendar">
+                    <span>▦</span> Calendar
+                </a>
             </nav>
 
             <div class="sidebar-bottom">
@@ -31,54 +40,68 @@
             </div>
         </aside>
 
+        <!-- MAIN CONTENT -->
         <main class="main-content">
+
+            <!-- HEADER -->
             <header class="topbar">
                 <div>
                     <p class="eyebrow">YOUR WORKSPACE</p>
                     <h1 id="todayLabel">Dashboard</h1>
                 </div>
+
                 <button class="primary-btn" id="createTaskBtn">
                     <span>＋</span> Add Task
                 </button>
             </header>
 
+            <!-- WELCOME -->
             <section class="welcome-section" id="dashboard">
                 <div>
                     <p class="eyebrow light">TASK OVERVIEW</p>
                     <h2>Stay focused. Get things done.</h2>
                     <p>Organize your work and keep track of your progress.</p>
                 </div>
+
                 <div class="welcome-decoration">✓</div>
             </section>
 
+            <!-- STATISTICS -->
             <section class="stats-grid">
+
                 <article class="stat-card">
                     <div class="stat-icon purple">▦</div>
                     <p>Total tasks</p>
                     <h2 id="totalTasks">0</h2>
                     <small>Tasks in your workspace</small>
                 </article>
+
                 <article class="stat-card">
                     <div class="stat-icon green">✓</div>
                     <p>Completed</p>
                     <h2 id="completedTasks">0</h2>
                     <small>Successfully completed</small>
                 </article>
+
                 <article class="stat-card">
                     <div class="stat-icon orange">◷</div>
                     <p>Pending</p>
                     <h2 id="pendingTasks">0</h2>
                     <small>Waiting to be done</small>
                 </article>
+
                 <article class="stat-card">
                     <div class="stat-icon blue">↗</div>
                     <p>Completion rate</p>
                     <h2 id="completionRate">0%</h2>
                     <small>Your overall progress</small>
                 </article>
+
             </section>
 
+            <!-- TASK MANAGEMENT -->
             <section class="content-section" id="tasks">
+
                 <div class="section-heading">
                     <div>
                         <p class="eyebrow">TASK MANAGEMENT</p>
@@ -86,22 +109,31 @@
                     </div>
                 </div>
 
+                <!-- FILTERS -->
                 <div class="filter-panel">
+
                     <div class="search-box">
                         <span>⌕</span>
-                        <input type="text" id="searchInput" placeholder="Search tasks...">
+                        <input
+                            type="text"
+                            id="searchInput"
+                            placeholder="Search tasks..."
+                        >
                     </div>
+
                     <select id="statusFilter">
                         <option value="all">All statuses</option>
                         <option value="pending">Pending</option>
                         <option value="completed">Completed</option>
                     </select>
+
                     <select id="priorityFilter">
                         <option value="all">All priorities</option>
                         <option value="High">High priority</option>
                         <option value="Medium">Medium priority</option>
                         <option value="Low">Low priority</option>
                     </select>
+
                     <select id="categoryFilter">
                         <option value="all">All categories</option>
                         <option value="Work">Work</option>
@@ -109,33 +141,57 @@
                         <option value="Study">Study</option>
                         <option value="Other">Other</option>
                     </select>
+
                 </div>
 
+                <!-- TASK LIST -->
                 <div id="taskContainer" class="task-list">
                     <p class="loading-message">Loading tasks...</p>
                 </div>
 
+                <!-- PAGINATION -->
                 <div class="pagination">
-                    <button id="previousBtn" class="secondary-btn">← Previous</button>
+                    <button id="previousBtn" class="secondary-btn">
+                        ← Previous
+                    </button>
+
                     <span id="pageInfo">Page 1</span>
-                    <button id="nextBtn" class="secondary-btn">Next →</button>
+
+                    <button id="nextBtn" class="secondary-btn">
+                        Next →
+                    </button>
                 </div>
+
             </section>
 
+            <!-- CALENDAR -->
             <section class="content-section calendar-section" id="calendar">
+
                 <div class="section-heading">
                     <div>
                         <p class="eyebrow">PLAN AHEAD</p>
                         <h2>Task Calendar</h2>
                     </div>
+
                     <div class="calendar-controls">
-                        <button id="previousMonth" class="icon-btn" aria-label="Previous month">‹</button>
+                        <button
+                            id="previousMonth"
+                            class="icon-btn"
+                            aria-label="Previous month"
+                        >‹</button>
+
                         <strong id="calendarMonth"></strong>
-                        <button id="nextMonth" class="icon-btn" aria-label="Next month">›</button>
+
+                        <button
+                            id="nextMonth"
+                            class="icon-btn"
+                            aria-label="Next month"
+                        >›</button>
                     </div>
                 </div>
 
                 <div class="calendar-card">
+
                     <div class="calendar-grid" id="calendarGrid">
                         <div class="weekday">Mon</div>
                         <div class="weekday">Tue</div>
@@ -145,44 +201,86 @@
                         <div class="weekday">Sat</div>
                         <div class="weekday">Sun</div>
                     </div>
+
                     <p id="calendarMessage" class="calendar-message"></p>
+
                 </div>
             </section>
 
-            <footer class="footer">TaskFlow · Organize your day, one task at a time.</footer>
+            <!-- FOOTER -->
+            <footer class="footer">
+                TaskFlow · Organize your day, one task at a time.
+            </footer>
+
         </main>
     </div>
 
     <!-- CREATE TASK MODAL -->
     <div class="modal-overlay" id="createModal" aria-hidden="true">
-        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+
+        <div
+            class="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="createModalTitle"
+        >
+
             <div class="modal-header">
                 <div>
                     <p class="eyebrow">NEW TASK</p>
                     <h2 id="createModalTitle">Create a task</h2>
-                    <p class="modal-subtitle">Add the details of your new task below.</p>
+                    <p class="modal-subtitle">
+                        Add the details of your new task below.
+                    </p>
                 </div>
-                <button type="button" class="modal-close" id="closeCreateModal" aria-label="Close">×</button>
+
+                <button
+                    type="button"
+                    class="modal-close"
+                    id="closeCreateModal"
+                    aria-label="Close"
+                >×</button>
             </div>
 
-            <form id="taskForm">
-                <label for="title">Task title <span>*</span></label>
-                <input type="text" id="title" placeholder="e.g. Prepare project presentation" minlength="3" maxlength="100" required>
+            <!-- novalidate lets JavaScript display custom validation -->
+            <form id="taskForm" novalidate>
+
+                <label for="title">
+                    Task title <span>*</span>
+                </label>
+
+                <input
+                    type="text"
+                    id="title"
+                    placeholder="e.g. Prepare project presentation"
+                    maxlength="100"
+                    required
+                >
 
                 <label for="description">Description</label>
-                <textarea id="description" rows="3" maxlength="500" placeholder="Add some details about this task..."></textarea>
+
+                <textarea
+                    id="description"
+                    rows="3"
+                    maxlength="500"
+                    placeholder="Add some details about this task..."
+                ></textarea>
 
                 <div class="form-row">
+
                     <div>
                         <label for="priority">Priority</label>
+
                         <select id="priority">
                             <option value="Low">Low</option>
                             <option value="Medium" selected>Medium</option>
                             <option value="High">High</option>
                         </select>
                     </div>
+
                     <div>
                         <label for="category">Category</label>
+
                         <select id="category">
                             <option value="Work">Work</option>
                             <option value="Personal">Personal</option>
@@ -190,51 +288,103 @@
                             <option value="Other" selected>Other</option>
                         </select>
                     </div>
+
                 </div>
 
                 <label for="dueDate">Due date</label>
+
                 <input type="date" id="dueDate">
 
                 <div class="modal-actions">
-                    <button type="button" class="secondary-btn" id="cancelCreate">Cancel</button>
-                    <button type="submit" class="primary-btn" id="saveTaskBtn">Save Task</button>
+
+                    <button
+                        type="button"
+                        class="secondary-btn"
+                        id="cancelCreate"
+                    >
+                        Cancel
+                    </button>
+
+                    <button
+                        type="submit"
+                        class="primary-btn"
+                        id="saveTaskBtn"
+                    >
+                        Save Task
+                    </button>
+
                 </div>
+
             </form>
         </div>
     </div>
 
     <!-- EDIT TASK MODAL -->
     <div class="modal-overlay" id="editModal" aria-hidden="true">
-        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+
+        <div
+            class="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="editModalTitle"
+        >
+
             <div class="modal-header">
                 <div>
                     <p class="eyebrow">UPDATE TASK</p>
                     <h2 id="editModalTitle">Edit task</h2>
-                    <p class="modal-subtitle">Make changes to your task details.</p>
+                    <p class="modal-subtitle">
+                        Make changes to your task details.
+                    </p>
                 </div>
-                <button type="button" class="modal-close" id="closeModal" aria-label="Close">×</button>
+
+                <button
+                    type="button"
+                    class="modal-close"
+                    id="closeModal"
+                    aria-label="Close"
+                >×</button>
             </div>
 
-            <form id="editTaskForm">
+            <!-- novalidate lets JavaScript display custom validation -->
+            <form id="editTaskForm" novalidate>
+
                 <input type="hidden" id="editTaskId">
 
-                <label for="editTitle">Task title <span>*</span></label>
-                <input type="text" id="editTitle" minlength="3" maxlength="100" required>
+                <label for="editTitle">
+                    Task title <span>*</span>
+                </label>
+
+                <input
+                    type="text"
+                    id="editTitle"
+                    maxlength="100"
+                    required
+                >
 
                 <label for="editDescription">Description</label>
-                <textarea id="editDescription" rows="3" maxlength="500"></textarea>
+
+                <textarea
+                    id="editDescription"
+                    rows="3"
+                    maxlength="500"
+                ></textarea>
 
                 <div class="form-row">
+
                     <div>
                         <label for="editPriority">Priority</label>
+
                         <select id="editPriority">
                             <option value="Low">Low</option>
                             <option value="Medium">Medium</option>
                             <option value="High">High</option>
                         </select>
                     </div>
+
                     <div>
                         <label for="editCategory">Category</label>
+
                         <select id="editCategory">
                             <option value="Work">Work</option>
                             <option value="Personal">Personal</option>
@@ -242,19 +392,35 @@
                             <option value="Other">Other</option>
                         </select>
                     </div>
+
                 </div>
 
                 <label for="editDueDate">Due date</label>
+
                 <input type="date" id="editDueDate">
 
                 <div class="modal-actions">
-                    <button type="button" class="secondary-btn" id="cancelEdit">Cancel</button>
-                    <button type="submit" class="primary-btn">Update Task</button>
+
+                    <button
+                        type="button"
+                        class="secondary-btn"
+                        id="cancelEdit"
+                    >
+                        Cancel
+                    </button>
+
+                    <button type="submit" class="primary-btn">
+                        Update Task
+                    </button>
+
                 </div>
+
             </form>
         </div>
     </div>
 
+    <!-- JAVASCRIPT -->
     <script src="script.js"></script>
+
 </body>
 </html>

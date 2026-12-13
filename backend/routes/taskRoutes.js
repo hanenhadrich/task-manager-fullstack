@@ -6,12 +6,144 @@ const Task = require("../models/Task");
 const router = express.Router();
 
 // ------------------------------
+// VALIDATION HELPERS
+// ------------------------------
+
+const allowedFields = [
+    "title",
+    "description",
+    "completed",
+    "priority",
+    "category",
+    "dueDate"
+];
+
+const priorities = ["Low", "Medium", "High"];
+const categories = ["Work", "Personal", "Study", "Other"];
+
+const validateTaskInput = (body, isUpdate = false) => {
+    const errors = [];
+    const updates = {};
+
+    if (
+        !body ||
+        typeof body !== "object" ||
+        Array.isArray(body)
+    ) {
+        return {
+            errors: ["Request body must be a valid object"],
+            updates: {}
+        };
+    }
+
+    const receivedFields = Object.keys(body);
+
+    // Reject fields that are not allowed
+    const unknownFields = receivedFields.filter(
+        field => !allowedFields.includes(field)
+    );
+
+    if (unknownFields.length > 0) {
+        errors.push(
+            `Unknown field(s): ${unknownFields.join(", ")}`
+        );
+    }
+
+    // TITLE
+    if (!isUpdate || Object.prototype.hasOwnProperty.call(body, "title")) {
+        if (typeof body.title !== "string") {
+            errors.push("Title is required and must be text");
+        } else {
+            const title = body.title.trim();
+
+            if (title.length < 3) {
+                errors.push("Title must contain at least 3 characters");
+            } else if (title.length > 100) {
+                errors.push("Title cannot exceed 100 characters");
+            } else {
+                updates.title = title;
+            }
+        }
+    }
+
+    // DESCRIPTION
+    if (Object.prototype.hasOwnProperty.call(body, "description")) {
+        if (typeof body.description !== "string") {
+            errors.push("Description must be text");
+        } else if (body.description.length > 500) {
+            errors.push("Description cannot exceed 500 characters");
+        } else {
+            updates.description = body.description.trim();
+        }
+    }
+
+    // COMPLETED
+    if (Object.prototype.hasOwnProperty.call(body, "completed")) {
+        if (typeof body.completed !== "boolean") {
+            errors.push("Completed must be true or false");
+        } else {
+            updates.completed = body.completed;
+        }
+    }
+
+    // PRIORITY
+    if (Object.prototype.hasOwnProperty.call(body, "priority")) {
+        if (!priorities.includes(body.priority)) {
+            errors.push("Priority must be Low, Medium or High");
+        } else {
+            updates.priority = body.priority;
+        }
+    }
+
+    // CATEGORY
+    if (Object.prototype.hasOwnProperty.call(body, "category")) {
+        if (!categories.includes(body.category)) {
+            errors.push(
+                "Category must be Work, Personal, Study or Other"
+            );
+        } else {
+            updates.category = body.category;
+        }
+    }
+
+    // DUE DATE
+    if (Object.prototype.hasOwnProperty.call(body, "dueDate")) {
+        if (body.dueDate === null || body.dueDate === "") {
+            updates.dueDate = null;
+        } else {
+            const date = new Date(body.dueDate);
+
+            if (
+                typeof body.dueDate !== "string" ||
+                Number.isNaN(date.getTime())
+            ) {
+                errors.push("Please provide a valid due date");
+            } else {
+                updates.dueDate = date;
+            }
+        }
+    }
+
+    return { errors, updates };
+};
+
+// ------------------------------
 // CREATE TASK
 // ------------------------------
 
 router.post("/", async (req, res, next) => {
     try {
-        const task = await Task.create(req.body);
+        const { errors, updates } = validateTaskInput(req.body);
+
+        if (errors.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Task validation failed",
+                errors
+            });
+        }
+
+        const task = await Task.create(updates);
 
         res.status(201).json({
             success: true,
@@ -48,8 +180,13 @@ router.get("/calendar", async (req, res, next) => {
             });
         }
 
-        const startDate = new Date(Date.UTC(year, monthNumber - 1, 1));
-        const endDate = new Date(Date.UTC(year, monthNumber, 1));
+        const startDate = new Date(
+            Date.UTC(year, monthNumber - 1, 1)
+        );
+
+        const endDate = new Date(
+            Date.UTC(year, monthNumber, 1)
+        );
 
         const tasks = await Task.find({
             dueDate: {
@@ -87,7 +224,10 @@ router.get("/", async (req, res, next) => {
         } = req.query;
 
         page = Math.max(1, parseInt(page, 10) || 1);
-        limit = Math.min(100, Math.max(1, parseInt(limit, 10) || 5));
+        limit = Math.min(
+            100,
+            Math.max(1, parseInt(limit, 10) || 5)
+        );
 
         const filter = {};
 
@@ -106,13 +246,27 @@ router.get("/", async (req, res, next) => {
             filter.completed = false;
         }
 
-        // Priority filter
+        // Validate priority filter
         if (priority && priority !== "all") {
+            if (!priorities.includes(priority)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid priority filter"
+                });
+            }
+
             filter.priority = priority;
         }
 
-        // Category filter
+        // Validate category filter
         if (category && category !== "all") {
+            if (!categories.includes(category)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid category filter"
+                });
+            }
+
             filter.category = category;
         }
 
@@ -121,27 +275,26 @@ router.get("/", async (req, res, next) => {
             newest: { createdAt: -1 },
             oldest: { createdAt: 1 },
             dueDate: { dueDate: 1, createdAt: -1 },
-            priority: {
-                priorityRank: 1,
-                createdAt: -1
-            },
             alphabetical: { title: 1 }
         };
 
-        if (!sortOptions[sort]) {
+        const validSorts = [
+            ...Object.keys(sortOptions),
+            "priority"
+        ];
+
+        if (!validSorts.includes(sort)) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid sort option"
             });
         }
 
-        let tasks;
-        let totalTasks;
+        const totalTasks = await Task.countDocuments(filter);
 
-        totalTasks = await Task.countDocuments(filter);
+        let tasks;
 
         if (sort === "priority") {
-            // Sort High, Medium, Low globally in MongoDB
             tasks = await Task.aggregate([
                 { $match: filter },
                 {
@@ -237,22 +390,25 @@ router.put("/:id", async (req, res, next) => {
             });
         }
 
-        const allowedFields = [
-            "title",
-            "description",
-            "completed",
-            "priority",
-            "category",
-            "dueDate"
-        ];
+        const { errors, updates } = validateTaskInput(
+            req.body,
+            true
+        );
 
-        const updates = {};
+        if (errors.length > 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Task validation failed",
+                errors
+            });
+        }
 
-        allowedFields.forEach((field) => {
-            if (Object.prototype.hasOwnProperty.call(req.body, field)) {
-                updates[field] = req.body[field];
-            }
-        });
+        if (Object.keys(updates).length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "No valid fields provided for update"
+            });
+        }
 
         const task = await Task.findByIdAndUpdate(
             req.params.id,

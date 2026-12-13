@@ -7,14 +7,12 @@ let totalPages = 1;
 let calendarDate = new Date();
 let calendarTasks = [];
 let isLoading = false;
+let isCreating = false;
+let isUpdating = false;
 let searchTimeout;
 let toastContainer;
 let sortSelect;
 let currentSort = "newest";
-
-// ------------------------------
-// DOM HELPERS
-// ------------------------------
 
 const $ = (id) => document.getElementById(id);
 
@@ -40,7 +38,6 @@ const categoryFilter = $("categoryFilter");
 
 function createSortControl() {
     const wrapper = document.createElement("div");
-
     wrapper.id = "sortWrapper";
 
     Object.assign(wrapper.style, {
@@ -105,7 +102,7 @@ function createSortControl() {
 }
 
 // ------------------------------
-// NOTIFICATIONS
+// MODERN NOTIFICATIONS
 // ------------------------------
 
 function createNotificationContainer() {
@@ -114,13 +111,13 @@ function createNotificationContainer() {
 
     Object.assign(toastContainer.style, {
         position: "fixed",
-        top: "22px",
-        right: "22px",
+        top: "24px",
+        right: "24px",
         zIndex: "9999",
         display: "flex",
         flexDirection: "column",
-        gap: "10px",
-        width: "min(360px, calc(100vw - 32px))",
+        gap: "12px",
+        width: "min(390px, calc(100vw - 32px))",
         pointerEvents: "none"
     });
 
@@ -128,109 +125,237 @@ function createNotificationContainer() {
 }
 
 function showToast(message, type = "success") {
-    if (!toastContainer) createNotificationContainer();
+    if (!toastContainer) {
+        createNotificationContainer();
+    }
 
-    const colors = {
+    const configurations = {
         success: {
-            background: "#eaf8f1",
-            border: "#1eaa78",
-            text: "#167653",
-            icon: "✓"
+            title: "Success!",
+            icon: "✓",
+            color: "#1eaa78",
+            background: "#f0fbf6",
+            border: "#c9efdf"
         },
         error: {
-            background: "#fff0f1",
-            border: "#e45d69",
-            text: "#bd3947",
-            icon: "!"
+            title: "Error",
+            icon: "!",
+            color: "#e45d69",
+            background: "#fff5f5",
+            border: "#f8d5d8"
         },
         info: {
-            background: "#edf5ff",
-            border: "#478bdc",
-            text: "#2867aa",
-            icon: "i"
+            title: "Information",
+            icon: "i",
+            color: "#478bdc",
+            background: "#f2f7ff",
+            border: "#d5e6fa"
         }
     };
 
-    const style = colors[type] || colors.info;
+    const config = configurations[type] || configurations.info;
+
     const toast = document.createElement("div");
 
     Object.assign(toast.style, {
+        position: "relative",
         display: "flex",
-        alignItems: "center",
-        gap: "12px",
-        padding: "15px 17px",
-        background: style.background,
-        borderLeft: `4px solid ${style.border}`,
-        borderRadius: "10px",
-        boxShadow: "0 8px 25px rgba(0,0,0,.10)",
-        color: style.text,
-        fontFamily: "inherit",
-        fontSize: "13px",
-        fontWeight: "600",
+        alignItems: "flex-start",
+        gap: "13px",
+        padding: "17px 16px 20px",
+        background: config.background,
+        border: `1px solid ${config.border}`,
+        borderRadius: "14px",
+        boxShadow: "0 10px 35px rgba(32,35,56,.13)",
+        fontFamily: "'DM Sans', sans-serif",
         opacity: "0",
-        transform: "translateX(20px)",
-        transition: "all .25s ease",
+        transform: "translateX(35px)",
+        transition: "opacity .3s ease, transform .3s ease",
+        overflow: "hidden",
         pointerEvents: "auto"
     });
 
-    const icon = document.createElement("span");
-    icon.textContent = style.icon;
+    const icon = document.createElement("div");
+    icon.textContent = config.icon;
 
     Object.assign(icon.style, {
-        width: "25px",
-        height: "25px",
-        flex: "0 0 25px",
+        width: "34px",
+        height: "34px",
+        minWidth: "34px",
         display: "grid",
         placeItems: "center",
         borderRadius: "50%",
-        background: style.border,
+        background: config.color,
         color: "#fff",
+        fontSize: "19px",
         fontWeight: "800"
     });
 
-    const text = document.createElement("span");
-    text.textContent = message;
-    text.style.flex = "1";
+    const content = document.createElement("div");
+
+    Object.assign(content.style, {
+        flex: "1",
+        minWidth: "0"
+    });
+
+    const title = document.createElement("strong");
+    title.textContent = config.title;
+
+    Object.assign(title.style, {
+        display: "block",
+        color: config.color,
+        fontSize: "13px",
+        fontWeight: "800",
+        marginBottom: "5px"
+    });
+
+    const description = document.createElement("p");
+    description.textContent = message;
+
+    Object.assign(description.style, {
+        color: "#555b70",
+        fontSize: "12px",
+        lineHeight: "1.6",
+        fontWeight: "500",
+        margin: "0",
+        overflowWrap: "anywhere"
+    });
 
     const closeButton = document.createElement("button");
     closeButton.type = "button";
     closeButton.textContent = "×";
+    closeButton.setAttribute("aria-label", "Close notification");
 
     Object.assign(closeButton.style, {
         border: "0",
         background: "transparent",
-        color: style.text,
-        fontSize: "20px",
+        color: "#85899e",
+        fontSize: "22px",
+        lineHeight: "1",
         cursor: "pointer",
-        padding: "0 3px"
+        padding: "0 2px"
     });
 
-    closeButton.addEventListener("click", () => removeToast(toast));
+    closeButton.addEventListener("click", () => {
+        removeToast(toast);
+    });
 
-    toast.append(icon, text, closeButton);
+    const progress = document.createElement("div");
+
+    Object.assign(progress.style, {
+        position: "absolute",
+        bottom: "0",
+        left: "0",
+        height: "3px",
+        width: "100%",
+        background: config.color,
+        transformOrigin: "left",
+        transition: "transform 4s linear"
+    });
+
+    content.append(title, description);
+    toast.append(icon, content, closeButton, progress);
     toastContainer.appendChild(toast);
 
     requestAnimationFrame(() => {
         toast.style.opacity = "1";
         toast.style.transform = "translateX(0)";
+        progress.style.transform = "scaleX(0)";
     });
 
-    let timeout = setTimeout(() => removeToast(toast), 3500);
+    let timeout = setTimeout(() => {
+        removeToast(toast);
+    }, 4000);
 
-    toast.addEventListener("mouseenter", () => clearTimeout(timeout));
+    toast.addEventListener("mouseenter", () => {
+        clearTimeout(timeout);
+        progress.style.transition = "none";
+    });
 
     toast.addEventListener("mouseleave", () => {
-        timeout = setTimeout(() => removeToast(toast), 1500);
+        progress.style.transition = "transform 2s linear";
+        progress.style.transform = "scaleX(0)";
+
+        timeout = setTimeout(() => {
+            removeToast(toast);
+        }, 2000);
     });
 }
 
 function removeToast(toast) {
-    if (!toast || !toast.parentNode) return;
+    if (!toast || !toast.parentNode || toast.dataset.removing) {
+        return;
+    }
 
+    toast.dataset.removing = "true";
     toast.style.opacity = "0";
-    toast.style.transform = "translateX(20px)";
+    toast.style.transform = "translateX(35px)";
 
-    setTimeout(() => toast.remove(), 250);
+    setTimeout(() => {
+        toast.remove();
+    }, 300);
+}
+
+// ------------------------------
+// FIELD VALIDATION DESIGN
+// ------------------------------
+
+function showFieldError(inputId, message) {
+    const input = $(inputId);
+
+    if (!input) return;
+
+    clearFieldError(inputId);
+
+    input.classList.add("input-error");
+    input.setAttribute("aria-invalid", "true");
+
+    const error = document.createElement("div");
+    error.className = "field-error";
+    error.id = `${inputId}Error`;
+
+    const icon = document.createElement("span");
+    icon.className = "field-error-icon";
+    icon.textContent = "!";
+
+    const content = document.createElement("div");
+    content.className = "field-error-content";
+
+    const title = document.createElement("strong");
+    title.textContent = "Invalid title";
+
+    const description = document.createElement("span");
+    description.textContent = message;
+
+    content.append(title, description);
+    error.append(icon, content);
+
+    input.insertAdjacentElement("afterend", error);
+}
+
+function clearFieldError(inputId) {
+    const input = $(inputId);
+
+    if (!input) return;
+
+    const error = $(`${inputId}Error`);
+
+    input.classList.remove("input-error");
+    input.removeAttribute("aria-invalid");
+
+    if (error) {
+        error.remove();
+    }
+}
+
+function setupTitleValidation(inputId) {
+    const input = $(inputId);
+
+    if (!input) return;
+
+    input.addEventListener("input", () => {
+        clearFieldError(inputId);
+    });
 }
 
 // ------------------------------
@@ -344,14 +469,18 @@ function confirmDialog(message) {
         }
 
         function escapeHandler(event) {
-            if (event.key === "Escape") closeDialog(false);
+            if (event.key === "Escape") {
+                closeDialog(false);
+            }
         }
 
         cancelButton.addEventListener("click", () => closeDialog(false));
         deleteButton.addEventListener("click", () => closeDialog(true));
 
         overlay.addEventListener("click", (event) => {
-            if (event.target === overlay) closeDialog(false);
+            if (event.target === overlay) {
+                closeDialog(false);
+            }
         });
 
         document.addEventListener("keydown", escapeHandler);
@@ -420,7 +549,9 @@ function showModal(modal) {
         'input:not([type="hidden"]), textarea, select'
     );
 
-    if (firstInput) setTimeout(() => firstInput.focus(), 100);
+    if (firstInput) {
+        setTimeout(() => firstInput.focus(), 100);
+    }
 }
 
 function hideModal(modal) {
@@ -437,6 +568,54 @@ function hideModal(modal) {
 
 function getPriorityClass(priority) {
     return `priority-${String(priority || "Medium").toLowerCase()}`;
+}
+
+// ------------------------------
+// FRONTEND VALIDATION
+// ------------------------------
+
+function validateTask(task) {
+    if (!task.title) {
+        return "Please enter a task title.";
+    }
+
+    if (task.title.length < 3) {
+        return "The title must contain at least 3 characters.";
+    }
+
+    if (task.title.length > 100) {
+        return "The title cannot exceed 100 characters.";
+    }
+
+    if (task.description.length > 500) {
+        return "The description cannot exceed 500 characters.";
+    }
+
+    if (!["Low", "Medium", "High"].includes(task.priority)) {
+        return "Please select a valid priority.";
+    }
+
+    if (!["Work", "Personal", "Study", "Other"].includes(task.category)) {
+        return "Please select a valid category.";
+    }
+
+    return null;
+}
+
+function getTaskFormData(prefix = "") {
+    const titleId = prefix ? `${prefix}Title` : "title";
+    const descriptionId = prefix ? `${prefix}Description` : "description";
+    const priorityId = prefix ? `${prefix}Priority` : "priority";
+    const categoryId = prefix ? `${prefix}Category` : "category";
+    const dueDateId = prefix ? `${prefix}DueDate` : "dueDate";
+
+    return {
+        title: $(titleId).value.trim(),
+        description: $(descriptionId).value.trim(),
+        priority: $(priorityId).value,
+        category: $(categoryId).value,
+        dueDate: $(dueDateId).value || null
+    };
 }
 
 // ------------------------------
@@ -461,7 +640,13 @@ async function apiRequest(url, options = {}) {
     }
 
     if (!response.ok) {
-        throw new Error(data.message || `Request failed (${response.status})`);
+        const details = Array.isArray(data.errors)
+            ? data.errors.join(" ")
+            : "";
+
+        throw new Error(
+            details || data.message || `Request failed (${response.status})`
+        );
     }
 
     return data;
@@ -636,8 +821,11 @@ function renderTasks(tasks) {
 
 createTaskBtn.addEventListener("click", () => {
     taskForm.reset();
+    clearFieldError("title");
+
     $("priority").value = "Medium";
     $("category").value = "Other";
+
     showModal(createModal);
 });
 
@@ -645,27 +833,39 @@ closeCreateModal.addEventListener("click", () => hideModal(createModal));
 cancelCreate.addEventListener("click", () => hideModal(createModal));
 
 createModal.addEventListener("click", (event) => {
-    if (event.target === createModal) hideModal(createModal);
+    if (event.target === createModal) {
+        hideModal(createModal);
+    }
 });
 
 taskForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    const saveButton = $("saveTaskBtn");
+    if (isCreating) return;
 
-    const task = {
-        title: $("title").value.trim(),
-        description: $("description").value.trim(),
-        priority: $("priority").value,
-        category: $("category").value,
-        dueDate: $("dueDate").value || null
-    };
+    const task = getTaskFormData();
+    const validationError = validateTask(task);
 
-    if (task.title.length < 3) {
-        showToast("The title must contain at least 3 characters.", "error");
+    clearFieldError("title");
+
+    if (validationError) {
+        if (validationError.includes("at least 3 characters")) {
+            showFieldError(
+                "title",
+                "Please enter at least 3 characters."
+            );
+        } else if (validationError.includes("title")) {
+            showFieldError("title", validationError);
+        } else {
+            showToast(validationError, "error");
+        }
+
         return;
     }
 
+    const saveButton = $("saveTaskBtn");
+
+    isCreating = true;
     saveButton.disabled = true;
     saveButton.textContent = "Saving...";
 
@@ -676,6 +876,7 @@ taskForm.addEventListener("submit", async (event) => {
         });
 
         taskForm.reset();
+        clearFieldError("title");
         hideModal(createModal);
         currentPage = 1;
 
@@ -687,6 +888,7 @@ taskForm.addEventListener("submit", async (event) => {
         console.error("Create task error:", error);
         showToast(error.message, "error");
     } finally {
+        isCreating = false;
         saveButton.disabled = false;
         saveButton.textContent = "Save Task";
     }
@@ -700,6 +902,8 @@ async function openEditModal(id) {
     try {
         const data = await apiRequest(`${API_URL}/${id}`);
         const task = data.task || data;
+
+        clearFieldError("editTitle");
 
         $("editTaskId").value = task._id;
         $("editTitle").value = task.title || "";
@@ -719,21 +923,47 @@ $("closeModal").addEventListener("click", () => hideModal(editModal));
 $("cancelEdit").addEventListener("click", () => hideModal(editModal));
 
 editModal.addEventListener("click", (event) => {
-    if (event.target === editModal) hideModal(editModal);
+    if (event.target === editModal) {
+        hideModal(editModal);
+    }
 });
 
 editTaskForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    const id = $("editTaskId").value;
+    if (isUpdating) return;
 
-    const updatedTask = {
-        title: $("editTitle").value.trim(),
-        description: $("editDescription").value.trim(),
-        priority: $("editPriority").value,
-        category: $("editCategory").value,
-        dueDate: $("editDueDate").value || null
-    };
+    const id = $("editTaskId").value;
+    const updatedTask = getTaskFormData("edit");
+    const validationError = validateTask(updatedTask);
+
+    clearFieldError("editTitle");
+
+    if (validationError) {
+        if (validationError.includes("at least 3 characters")) {
+            showFieldError(
+                "editTitle",
+                "Please enter at least 3 characters."
+            );
+        } else if (validationError.includes("title")) {
+            showFieldError("editTitle", validationError);
+        } else {
+            showToast(validationError, "error");
+        }
+
+        return;
+    }
+
+    const saveButton = editTaskForm.querySelector(
+        'button[type="submit"]'
+    );
+
+    isUpdating = true;
+
+    if (saveButton) {
+        saveButton.disabled = true;
+        saveButton.textContent = "Saving...";
+    }
 
     try {
         await apiRequest(`${API_URL}/${id}`, {
@@ -750,6 +980,13 @@ editTaskForm.addEventListener("submit", async (event) => {
     } catch (error) {
         console.error("Update task error:", error);
         showToast(error.message, "error");
+    } finally {
+        isUpdating = false;
+
+        if (saveButton) {
+            saveButton.disabled = false;
+            saveButton.textContent = "Save Changes";
+        }
     }
 });
 
@@ -920,7 +1157,9 @@ function renderCalendar() {
         const dayCell = document.createElement("div");
         dayCell.className = "calendar-day";
 
-        if (dateString === todayString) dayCell.classList.add("today");
+        if (dateString === todayString) {
+            dayCell.classList.add("today");
+        }
 
         const dayNumber = document.createElement("div");
         dayNumber.className = "day-number";
@@ -996,6 +1235,8 @@ function updateTodayLabel() {
 async function initializeApp() {
     createNotificationContainer();
     createSortControl();
+    setupTitleValidation("title");
+    setupTitleValidation("editTitle");
     updateTodayLabel();
 
     await Promise.all([

@@ -868,3 +868,64 @@ body.modal-open {
         display: none;
     }
 }
+
+
+/* CUSTOM FIELD VALIDATION */
+
+.field-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    margin-top: -3px;
+    color: #b83d4b;
+    background: #fff3f4;
+    border: 1px solid #f5d2d6;
+    border-left: 4px solid #e45d69;
+    border-radius: 9px;
+    font-size: 12px;
+    line-height: 1.5;
+    animation: errorAppear .25s ease;
+}
+
+.field-error-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 19px;
+    height: 19px;
+    min-width: 19px;
+    border-radius: 50%;
+    background: #e45d69;
+    color: white;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.field-error-content strong {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 12px;
+}
+
+.field-error-content span {
+    color: #a75b64;
+}
+
+.input-error {
+    border-color: #e45d69 !important;
+    background: #fffafa !important;
+    outline-color: #e45d69 !important;
+}
+
+@keyframes errorAppear {
+    from {
+        opacity: 0;
+        transform: translateY(-5px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
