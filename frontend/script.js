@@ -9,6 +9,8 @@ let calendarTasks = [];
 let isLoading = false;
 let searchTimeout;
 let toastContainer;
+let sortSelect;
+let currentSort = "newest";
 
 // ------------------------------
 // DOM HELPERS
@@ -31,6 +33,145 @@ const searchInput = $("searchInput");
 const statusFilter = $("statusFilter");
 const priorityFilter = $("priorityFilter");
 const categoryFilter = $("categoryFilter");
+
+// ------------------------------
+// SORT CONTROL
+// ------------------------------
+
+function createSortControl() {
+    if (sortSelect) return;
+
+    const wrapper = document.createElement("div");
+
+    wrapper.id = "sortWrapper";
+
+    Object.assign(wrapper.style, {
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        gap: "10px",
+        margin: "0 0 18px",
+        flexWrap: "wrap"
+    });
+
+    const label = document.createElement("label");
+
+    label.textContent = "Sort by:";
+    label.htmlFor = "sortSelect";
+
+    Object.assign(label.style, {
+        fontSize: "13px",
+        fontWeight: "600",
+        color: "#646980"
+    });
+
+    sortSelect = document.createElement("select");
+    sortSelect.id = "sortSelect";
+
+    const options = [
+        { value: "newest", text: "Newest first" },
+        { value: "dueDate", text: "Due date" },
+        { value: "priority", text: "Priority" },
+        { value: "alphabetical", text: "Alphabetical (A-Z)" }
+    ];
+
+    options.forEach((option) => {
+        const element = document.createElement("option");
+        element.value = option.value;
+        element.textContent = option.text;
+        sortSelect.appendChild(element);
+    });
+
+    Object.assign(sortSelect.style, {
+        padding: "10px 14px",
+        border: "1px solid #e4e6ed",
+        borderRadius: "8px",
+        background: "#fff",
+        color: "#33384d",
+        fontSize: "13px",
+        fontWeight: "600",
+        cursor: "pointer",
+        outline: "none",
+        minWidth: "170px"
+    });
+
+    sortSelect.value = currentSort;
+
+    sortSelect.addEventListener("change", () => {
+        currentSort = sortSelect.value;
+        sortTasks();
+        getTasks();
+    });
+
+    wrapper.append(label, sortSelect);
+
+    taskContainer.parentNode.insertBefore(
+        wrapper,
+        taskContainer
+    );
+}
+
+// ------------------------------
+// SORT TASKS
+// ------------------------------
+
+function sortTasks() {
+    // Sorting is applied to the tasks displayed
+    // on the current page.
+
+    return;
+}
+
+function sortTaskList(tasks) {
+    const sortedTasks = [...tasks];
+
+    const priorityOrder = {
+        High: 1,
+        Medium: 2,
+        Low: 3
+    };
+
+    switch (currentSort) {
+        case "dueDate":
+            sortedTasks.sort((a, b) => {
+                if (!a.dueDate && !b.dueDate) return 0;
+                if (!a.dueDate) return 1;
+                if (!b.dueDate) return -1;
+
+                return new Date(a.dueDate) - new Date(b.dueDate);
+            });
+            break;
+
+        case "priority":
+            sortedTasks.sort((a, b) => {
+                const priorityA = priorityOrder[a.priority] || 4;
+                const priorityB = priorityOrder[b.priority] || 4;
+
+                return priorityA - priorityB;
+            });
+            break;
+
+        case "alphabetical":
+            sortedTasks.sort((a, b) => {
+                return (a.title || "").localeCompare(
+                    b.title || "",
+                    undefined,
+                    { sensitivity: "base" }
+                );
+            });
+            break;
+
+        case "newest":
+        default:
+            sortedTasks.sort((a, b) => {
+                return new Date(b.createdAt || 0) -
+                    new Date(a.createdAt || 0);
+            });
+            break;
+    }
+
+    return sortedTasks;
+}
 
 // ------------------------------
 // NOTIFICATION SYSTEM
@@ -149,13 +290,19 @@ function showToast(message, type = "success") {
         toast.style.transform = "translateX(0)";
     });
 
-    const timeout = setTimeout(() => {
+    let timeout = setTimeout(() => {
         removeToast(toast);
     }, 3500);
 
     toast.addEventListener("mouseenter", () => {
         clearTimeout(timeout);
-    }, { once: true });
+    });
+
+    toast.addEventListener("mouseleave", () => {
+        timeout = setTimeout(() => {
+            removeToast(toast);
+        }, 1500);
+    });
 
     return toast;
 }
@@ -276,9 +423,16 @@ function confirmDialog(message) {
         });
 
         function closeDialog(result) {
+            document.removeEventListener("keydown", escapeHandler);
             overlay.remove();
             resolve(result);
         }
+
+        const escapeHandler = (event) => {
+            if (event.key === "Escape") {
+                closeDialog(false);
+            }
+        };
 
         cancelButton.addEventListener("click", () => {
             closeDialog(false);
@@ -293,13 +447,6 @@ function confirmDialog(message) {
                 closeDialog(false);
             }
         });
-
-        const escapeHandler = (event) => {
-            if (event.key === "Escape") {
-                closeDialog(false);
-                document.removeEventListener("keydown", escapeHandler);
-            }
-        };
 
         document.addEventListener("keydown", escapeHandler);
 
@@ -491,7 +638,7 @@ async function getTasks() {
             return getTasks();
         }
 
-        renderTasks(tasks);
+        renderTasks(sortTaskList(tasks));
 
         $("pageInfo").textContent =
             `Page ${currentPage} of ${totalPages}`;
@@ -982,6 +1129,7 @@ function updateTodayLabel() {
 
 async function initializeApp() {
     createNotificationContainer();
+    createSortControl();
     updateTodayLabel();
 
     await Promise.all([
