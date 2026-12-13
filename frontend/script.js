@@ -1,271 +1,506 @@
 
 const API_URL = "http://localhost:5000/api/tasks";
 
-const taskForm = document.getElementById("taskForm");
-const taskContainer = document.getElementById("taskContainer");
-const searchInput = document.getElementById("searchInput");
-const statusFilter = document.getElementById("statusFilter");
-
-const previousBtn = document.getElementById("previousBtn");
-const nextBtn = document.getElementById("nextBtn");
-const pageInfo = document.getElementById("pageInfo");
+const PAGE_LIMIT = 5;
 
 let currentPage = 1;
-const limit = 5;
+let totalPages = 1;
+let calendarDate = new Date();
+let calendarTasks = [];
+let isLoading = false;
 
-document.getElementById("todayLabel").textContent =
-    new Date().toLocaleDateString("en-US", {
-        weekday: "short",
-        month: "short",
+const $ = (id) => document.getElementById(id);
+
+const taskContainer = $("taskContainer");
+const taskForm = $("taskForm");
+const editTaskForm = $("editTaskForm");
+
+const createModal = $("createModal");
+const editModal = $("editModal");
+
+const createTaskBtn = $("createTaskBtn");
+const closeCreateModal = $("closeCreateModal");
+const cancelCreate = $("cancelCreate");
+
+const searchInput = $("searchInput");
+const statusFilter = $("statusFilter");
+const priorityFilter = $("priorityFilter");
+const categoryFilter = $("categoryFilter");
+
+// ------------------------------
+// HELPERS
+// ------------------------------
+
+function escapeHTML(value = "") {
+    return String(value).replace(/[&<>"']/g, (character) => {
+        const entities = {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        };
+
+        return entities[character];
+    });
+}
+
+function formatDate(dateValue) {
+    if (!dateValue) return "";
+
+    const date = new Date(dateValue);
+
+    if (Number.isNaN(date.getTime())) return "";
+
+    return date.toLocaleDateString("en-GB", {
         day: "numeric",
+        month: "short",
         year: "numeric"
     });
+}
 
+function getDateInputValue(dateValue) {
+    if (!dateValue) return "";
 
-// =====================================
-// GET - Récupérer les tâches
-// =====================================
+    const date = new Date(dateValue);
 
-async function getTasks() {
-    try {
-        const params = new URLSearchParams();
+    if (Number.isNaN(date.getTime())) return "";
 
-        params.append("page", currentPage);
-        params.append("limit", limit);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
 
-        if (searchInput.value.trim()) {
-            params.append("search", searchInput.value.trim());
-        }
+    return `${year}-${month}-${day}`;
+}
 
-        if (statusFilter.value !== "all") {
-            params.append("completed", statusFilter.value);
-        }
+function showModal(modal) {
+    modal.classList.add("show");
+    modal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("modal-open");
 
-        const response = await fetch(`${API_URL}?${params}`);
+    const firstInput = modal.querySelector(
+        'input:not([type="hidden"]), textarea, select'
+    );
 
-        if (!response.ok) {
-            throw new Error("Unable to load tasks");
-        }
-
-        const data = await response.json();
-
-        displayTasks(data.tasks);
-
-        pageInfo.textContent =
-            `Page ${data.currentPage} / ${data.totalPages}`;
-
-        previousBtn.disabled = currentPage <= 1;
-        nextBtn.disabled = currentPage >= data.totalPages;
-
-        await updateStatistics();
-
-    } catch (error) {
-        console.error(error);
-        taskContainer.textContent =
-            "Unable to load tasks. Check your server.";
+    if (firstInput) {
+        setTimeout(() => firstInput.focus(), 100);
     }
 }
 
+function hideModal(modal) {
+    modal.classList.remove("show");
+    modal.setAttribute("aria-hidden", "true");
 
-// =====================================
-// Statistiques globales
-// =====================================
+    if (
+        !createModal.classList.contains("show") &&
+        !editModal.classList.contains("show")
+    ) {
+        document.body.classList.remove("modal-open");
+    }
+}
 
-async function updateStatistics() {
-    try {
-        const response = await fetch(`${API_URL}?page=1&limit=100`);
+function getPriorityClass(priority) {
+    return `priority-${String(priority || "Medium").toLowerCase()}`;
+}
 
-        if (!response.ok) {
-            throw new Error("Unable to load statistics");
+// ------------------------------
+// API REQUEST
+// ------------------------------
+
+async function apiRequest(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        headers: {
+            "Content-Type": "application/json",
+            ...(options.headers || {})
         }
+    });
 
-        const data = await response.json();
-        const tasks = data.tasks;
+    let data;
 
-        const total = data.totalTasks;
-        const completed = tasks.filter(task => task.completed).length;
-        const pending = total - completed;
+    try {
+        data = await response.json();
+    } catch {
+        data = {};
+    }
 
-        const rate = total === 0
-            ? 0
-            : Math.round((completed / total) * 100);
+    if (!response.ok) {
+        throw new Error(
+            data.message || `Request failed (${response.status})`
+        );
+    }
 
-        document.getElementById("totalTasks").textContent = total;
-        document.getElementById("completedTasks").textContent = completed;
-        document.getElementById("pendingTasks").textContent = pending;
-        document.getElementById("completionRate").textContent = `${rate}%`;
+    return data;
+}
+
+// ------------------------------
+// STATISTICS
+// ------------------------------
+
+async function loadStatistics() {
+    try {
+        const data = await apiRequest(
+            `${API_URL}?page=1&limit=100`
+        );
+
+        const tasks = data.tasks || [];
+
+        const total = data.totalTasks ?? tasks.length;
+        const completed = tasks.filter(
+            (task) => task.completed
+        ).length;
+
+        const pending = Math.max(0, total - completed);
+
+        const rate = total > 0
+            ? Math.round((completed / total) * 100)
+            : 0;
+
+        $("totalTasks").textContent = total;
+        $("completedTasks").textContent = completed;
+        $("pendingTasks").textContent = pending;
+        $("completionRate").textContent = `${rate}%`;
 
     } catch (error) {
         console.error("Statistics error:", error);
     }
 }
 
+// ------------------------------
+// GET AND DISPLAY TASKS
+// ------------------------------
 
-// =====================================
-// Afficher les tâches
-// =====================================
+async function getTasks() {
+    if (isLoading) return;
 
-function displayTasks(tasks) {
-    taskContainer.innerHTML = "";
+    isLoading = true;
+    taskContainer.innerHTML =
+        '<p class="loading-message">Loading tasks...</p>';
 
-    if (tasks.length === 0) {
-        taskContainer.textContent = "No tasks found.";
+    const params = new URLSearchParams({
+        page: currentPage,
+        limit: PAGE_LIMIT
+    });
+
+    const search = searchInput.value.trim();
+    const status = statusFilter.value;
+    const priority = priorityFilter.value;
+    const category = categoryFilter.value;
+
+    if (search) params.append("search", search);
+    if (status !== "all") params.append("status", status);
+    if (priority !== "all") params.append("priority", priority);
+    if (category !== "all") params.append("category", category);
+
+    try {
+        const data = await apiRequest(`${API_URL}?${params}`);
+
+        const tasks = data.tasks || [];
+
+        totalPages = data.totalPages || 1;
+
+        if (currentPage > totalPages) {
+            currentPage = totalPages;
+            isLoading = false;
+            return getTasks();
+        }
+
+        renderTasks(tasks);
+
+        $("pageInfo").textContent =
+            `Page ${currentPage} of ${totalPages}`;
+
+        $("previousBtn").disabled = currentPage <= 1;
+        $("nextBtn").disabled = currentPage >= totalPages;
+
+    } catch (error) {
+        console.error("Get tasks error:", error);
+
+        taskContainer.innerHTML = `
+            <p class="empty-message">
+                Unable to load tasks. Please check that the backend is running.
+                <br><br>${escapeHTML(error.message)}
+            </p>
+        `;
+    } finally {
+        isLoading = false;
+    }
+
+    loadStatistics();
+}
+
+function renderTasks(tasks) {
+    if (!tasks.length) {
+        taskContainer.innerHTML = `
+            <div class="empty-message">
+                <div style="font-size:28px;margin-bottom:8px;">✓</div>
+                <strong>No tasks found</strong>
+                <p style="margin:7px 0 0;">Create a task or change your filters.</p>
+            </div>
+        `;
         return;
     }
 
-    tasks.forEach(task => {
-        const card = document.createElement("div");
-        card.className = "task-card";
+    taskContainer.innerHTML = tasks.map((task) => {
+        const completedClass = task.completed ? "is-completed" : "";
 
-        const information = document.createElement("div");
+        const dueDate = task.dueDate
+            ? `<span class="due-date">◷ ${escapeHTML(formatDate(task.dueDate))}</span>`
+            : "";
 
-        const title = document.createElement("h3");
-        title.textContent = task.title;
+        const description = task.description
+            ? `<p class="task-description">${escapeHTML(task.description)}</p>`
+            : "";
 
-        const description = document.createElement("p");
-        description.textContent =
-            task.description || "No description";
+        return `
+            <article class="task-card ${completedClass}">
+                <input
+                    class="task-check"
+                    type="checkbox"
+                    ${task.completed ? "checked" : ""}
+                    onchange="toggleTask('${task._id}', this.checked)"
+                    aria-label="Mark task as completed"
+                >
 
-        const status = document.createElement("span");
-        status.className = task.completed
-            ? "completed"
-            : "pending";
+                <div class="task-main">
+                    <h3 class="task-title">${escapeHTML(task.title)}</h3>
+                    ${description}
 
-        status.textContent = task.completed
-            ? "✓ Completed"
-            : "◷ Pending";
+                    <div class="task-meta">
+                        <span class="pill ${getPriorityClass(task.priority)}">
+                            ${escapeHTML(task.priority || "Medium")}
+                        </span>
 
-        information.append(title, description, status);
+                        <span class="pill category-pill">
+                            ${escapeHTML(task.category || "Other")}
+                        </span>
 
-        const actions = document.createElement("div");
-        actions.className = "task-actions";
+                        ${task.completed
+                            ? '<span class="pill status-pill">Completed</span>'
+                            : '<span class="pill" style="background:#f1f2f6;color:#747990;">Pending</span>'
+                        }
 
-        const toggleButton = document.createElement("button");
-        toggleButton.textContent = task.completed
-            ? "Mark Pending"
-            : "✓ Complete";
+                        ${dueDate}
+                    </div>
+                </div>
 
-        toggleButton.addEventListener("click", () => {
-            updateTask(task._id, !task.completed);
-        });
+                <div class="task-actions">
+                    <button
+                        class="small-btn"
+                        onclick="openEditModal('${task._id}')"
+                    >Edit</button>
 
-        const deleteButton = document.createElement("button");
-        deleteButton.textContent = "Delete";
-        deleteButton.className = "delete-btn";
-
-        deleteButton.addEventListener("click", () => {
-            deleteTask(task._id);
-        });
-
-        actions.append(toggleButton, deleteButton);
-        card.append(information, actions);
-
-        taskContainer.appendChild(card);
-    });
+                    <button
+                        class="small-btn delete"
+                        onclick="deleteTask('${task._id}')"
+                    >Delete</button>
+                </div>
+            </article>
+        `;
+    }).join("");
 }
 
+// ------------------------------
+// CREATE TASK MODAL
+// ------------------------------
 
-// =====================================
-// POST - Ajouter une tâche
-// =====================================
+createTaskBtn.addEventListener("click", () => {
+    taskForm.reset();
+
+    $("priority").value = "Medium";
+    $("category").value = "Other";
+
+    showModal(createModal);
+});
+
+closeCreateModal.addEventListener("click", () => {
+    hideModal(createModal);
+});
+
+cancelCreate.addEventListener("click", () => {
+    hideModal(createModal);
+});
+
+createModal.addEventListener("click", (event) => {
+    if (event.target === createModal) {
+        hideModal(createModal);
+    }
+});
 
 taskForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    const title = document.getElementById("title").value.trim();
-    const description =
-        document.getElementById("description").value.trim();
+    const saveButton = $("saveTaskBtn");
+
+    const task = {
+        title: $("title").value.trim(),
+        description: $("description").value.trim(),
+        priority: $("priority").value,
+        category: $("category").value,
+        dueDate: $("dueDate").value || null
+    };
+
+    if (task.title.length < 3) {
+        alert("The title must contain at least 3 characters.");
+        return;
+    }
+
+    saveButton.disabled = true;
+    saveButton.textContent = "Saving...";
 
     try {
-        const response = await fetch(API_URL, {
+        await apiRequest(API_URL, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({ title, description })
+            body: JSON.stringify(task)
         });
 
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.message || "Unable to create task");
-        }
-
         taskForm.reset();
+        hideModal(createModal);
+
         currentPage = 1;
 
         await getTasks();
+        await loadCalendar();
+
+        alert("Task created successfully!");
 
     } catch (error) {
+        console.error("Create task error:", error);
+        alert(error.message);
+    } finally {
+        saveButton.disabled = false;
+        saveButton.textContent = "Save Task";
+    }
+});
+
+// ------------------------------
+// EDIT TASK
+// ------------------------------
+
+async function openEditModal(id) {
+    try {
+        const data = await apiRequest(`${API_URL}/${id}`);
+
+        const task = data.task || data;
+
+        $("editTaskId").value = task._id;
+        $("editTitle").value = task.title || "";
+        $("editDescription").value = task.description || "";
+        $("editPriority").value = task.priority || "Medium";
+        $("editCategory").value = task.category || "Other";
+        $("editDueDate").value = getDateInputValue(task.dueDate);
+
+        showModal(editModal);
+
+    } catch (error) {
+        console.error("Open edit error:", error);
+        alert(error.message);
+    }
+}
+
+$("closeModal").addEventListener("click", () => {
+    hideModal(editModal);
+});
+
+$("cancelEdit").addEventListener("click", () => {
+    hideModal(editModal);
+});
+
+editModal.addEventListener("click", (event) => {
+    if (event.target === editModal) {
+        hideModal(editModal);
+    }
+});
+
+editTaskForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const id = $("editTaskId").value;
+
+    const updatedTask = {
+        title: $("editTitle").value.trim(),
+        description: $("editDescription").value.trim(),
+        priority: $("editPriority").value,
+        category: $("editCategory").value,
+        dueDate: $("editDueDate").value || null
+    };
+
+    try {
+        await apiRequest(`${API_URL}/${id}`, {
+            method: "PUT",
+            body: JSON.stringify(updatedTask)
+        });
+
+        hideModal(editModal);
+
+        await getTasks();
+        await loadCalendar();
+
+    } catch (error) {
+        console.error("Update task error:", error);
         alert(error.message);
     }
 });
 
+// ------------------------------
+// COMPLETE / UNCOMPLETE TASK
+// ------------------------------
 
-// =====================================
-// PUT - Modifier le statut
-// =====================================
-
-async function updateTask(id, completed) {
+async function toggleTask(id, completed) {
     try {
-        const response = await fetch(`${API_URL}/${id}`, {
+        await apiRequest(`${API_URL}/${id}`, {
             method: "PUT",
-            headers: {
-                "Content-Type": "application/json"
-            },
             body: JSON.stringify({ completed })
         });
 
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.message || "Unable to update task");
-        }
-
         await getTasks();
+        await loadCalendar();
 
     } catch (error) {
+        console.error("Toggle task error:", error);
         alert(error.message);
+        await getTasks();
     }
 }
 
-
-// =====================================
-// DELETE - Supprimer une tâche
-// =====================================
+// ------------------------------
+// DELETE TASK
+// ------------------------------
 
 async function deleteTask(id) {
-    const confirmation =
-        confirm("Are you sure you want to delete this task?");
+    const confirmed = confirm(
+        "Are you sure you want to delete this task?"
+    );
 
-    if (!confirmation) return;
+    if (!confirmed) return;
 
     try {
-        const response = await fetch(`${API_URL}/${id}`, {
+        await apiRequest(`${API_URL}/${id}`, {
             method: "DELETE"
         });
 
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.message || "Unable to delete task");
-        }
-
         await getTasks();
+        await loadCalendar();
 
     } catch (error) {
+        console.error("Delete task error:", error);
         alert(error.message);
     }
 }
 
+// ------------------------------
+// FILTERS
+// ------------------------------
 
-// =====================================
-// Recherche et filtre
-// =====================================
+let searchTimeout;
 
 searchInput.addEventListener("input", () => {
-    currentPage = 1;
-    getTasks();
+    clearTimeout(searchTimeout);
+
+    searchTimeout = setTimeout(() => {
+        currentPage = 1;
+        getTasks();
+    }, 350);
 });
 
 statusFilter.addEventListener("change", () => {
@@ -273,26 +508,193 @@ statusFilter.addEventListener("change", () => {
     getTasks();
 });
 
+priorityFilter.addEventListener("change", () => {
+    currentPage = 1;
+    getTasks();
+});
 
-// =====================================
-// Pagination
-// =====================================
+categoryFilter.addEventListener("change", () => {
+    currentPage = 1;
+    getTasks();
+});
 
-previousBtn.addEventListener("click", () => {
+// ------------------------------
+// PAGINATION
+// ------------------------------
+
+$("previousBtn").addEventListener("click", () => {
     if (currentPage > 1) {
         currentPage--;
         getTasks();
     }
 });
 
-nextBtn.addEventListener("click", () => {
-    currentPage++;
-    getTasks();
+$("nextBtn").addEventListener("click", () => {
+    if (currentPage < totalPages) {
+        currentPage++;
+        getTasks();
+    }
 });
 
+// ------------------------------
+// CALENDAR
+// ------------------------------
 
-// =====================================
-// Initialisation
-// =====================================
+async function loadCalendar() {
+    const year = calendarDate.getFullYear();
+    const month = String(calendarDate.getMonth() + 1).padStart(2, "0");
 
-getTasks();
+    const monthString = `${year}-${month}`;
+
+    $("calendarMonth").textContent =
+        calendarDate.toLocaleDateString("en-US", {
+            month: "long",
+            year: "numeric"
+        });
+
+    try {
+        const data = await apiRequest(
+            `${API_URL}/calendar?month=${monthString}`
+        );
+
+        calendarTasks = data.tasks || [];
+
+        renderCalendar();
+
+    } catch (error) {
+        console.error("Calendar error:", error);
+
+        $("calendarMessage").textContent =
+            "Unable to load calendar tasks.";
+    }
+}
+
+function renderCalendar() {
+    const calendarGrid = $("calendarGrid");
+
+    // Remove old calendar days, preserving weekday headings.
+    calendarGrid.querySelectorAll(".calendar-day").forEach((day) => {
+        day.remove();
+    });
+
+    const year = calendarDate.getFullYear();
+    const month = calendarDate.getMonth();
+
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+
+    // Convert Sunday-first index to Monday-first index.
+    const startingDay = (firstDay.getDay() + 6) % 7;
+
+    const daysInMonth = lastDay.getDate();
+
+    const today = new Date();
+    const todayString = [
+        today.getFullYear(),
+        String(today.getMonth() + 1).padStart(2, "0"),
+        String(today.getDate()).padStart(2, "0")
+    ].join("-");
+
+    for (let i = 0; i < startingDay; i++) {
+        const emptyCell = document.createElement("div");
+        emptyCell.className = "calendar-day empty";
+        calendarGrid.appendChild(emptyCell);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dateString = [
+            year,
+            String(month + 1).padStart(2, "0"),
+            String(day).padStart(2, "0")
+        ].join("-");
+
+        const dayCell = document.createElement("div");
+        dayCell.className = "calendar-day";
+
+        if (dateString === todayString) {
+            dayCell.classList.add("today");
+        }
+
+        const dayNumber = document.createElement("div");
+        dayNumber.className = "day-number";
+        dayNumber.textContent = day;
+
+        dayCell.appendChild(dayNumber);
+
+        const tasksForDay = calendarTasks.filter((task) => {
+            if (!task.dueDate) return false;
+
+            return getDateInputValue(task.dueDate) === dateString;
+        });
+
+        tasksForDay.forEach((task) => {
+            const taskButton = document.createElement("button");
+
+            taskButton.className = "calendar-task";
+
+            if (task.completed) {
+                taskButton.classList.add("calendar-task-completed");
+            }
+
+            taskButton.textContent = task.title;
+            taskButton.title = `${task.title} - Click to edit`;
+
+            taskButton.addEventListener("click", () => {
+                openEditModal(task._id);
+            });
+
+            dayCell.appendChild(taskButton);
+        });
+
+        calendarGrid.appendChild(dayCell);
+    }
+
+    $("calendarMessage").textContent =
+        `${calendarTasks.length} task(s) scheduled this month.`;
+}
+
+$("previousMonth").addEventListener("click", () => {
+    calendarDate.setMonth(calendarDate.getMonth() - 1);
+    loadCalendar();
+});
+
+$("nextMonth").addEventListener("click", () => {
+    calendarDate.setMonth(calendarDate.getMonth() + 1);
+    loadCalendar();
+});
+
+// ------------------------------
+// KEYBOARD
+// ------------------------------
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+        hideModal(createModal);
+        hideModal(editModal);
+    }
+});
+
+// ------------------------------
+// INITIALIZE APP
+// ------------------------------
+
+function updateTodayLabel() {
+    $("todayLabel").textContent =
+        new Date().toLocaleDateString("en-US", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        });
+}
+
+async function initializeApp() {
+    updateTodayLabel();
+
+    await Promise.all([
+        getTasks(),
+        loadCalendar()
+    ]);
+}
+
+initializeApp();

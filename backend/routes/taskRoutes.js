@@ -1,29 +1,19 @@
 
 const express = require("express");
 const mongoose = require("mongoose");
-const router = express.Router();
-
 const Task = require("../models/Task");
 
-// Vérifier la validité d'un ID MongoDB
-const isValidId = (id) => mongoose.isValidObjectId(id);
+const router = express.Router();
 
-
-// ==========================================
-// CREATE - Ajouter une tâche
-// POST /api/tasks
-// ==========================================
-
+// CREATE TASK
 router.post("/", async (req, res) => {
     try {
-        const newTask = new Task(req.body);
-        const savedTask = await newTask.save();
+        const task = await Task.create(req.body);
 
         res.status(201).json({
             message: "Task created successfully",
-            task: savedTask
+            task
         });
-
     } catch (error) {
         res.status(400).json({
             message: error.message
@@ -31,73 +21,39 @@ router.post("/", async (req, res) => {
     }
 });
 
-
-// ==========================================
-// READ ALL - Liste, pagination, filtre, recherche
-// GET /api/tasks?page=1&limit=10
-// GET /api/tasks?completed=true
-// GET /api/tasks?search=JavaScript
-// ==========================================
-
-router.get("/", async (req, res) => {
+// CALENDAR - MUST BE BEFORE /:id
+router.get("/calendar", async (req, res) => {
     try {
-        let page = Number(req.query.page) || 1;
-        let limit = Number(req.query.limit) || 10;
+        const { month } = req.query;
 
-        if (
-            !Number.isInteger(page) ||
-            !Number.isInteger(limit) ||
-            page < 1 ||
-            limit < 1
-        ) {
+        if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
             return res.status(400).json({
-                message: "Page and limit must be positive integers"
+                message: "Invalid month. Use YYYY-MM format."
             });
         }
 
-        // Maximum 100 tâches par page
-        limit = Math.min(limit, 100);
+        const [year, monthNumber] = month.split("-").map(Number);
 
-        // Construire les filtres
-        const filter = {};
+        const startDate = new Date(
+            Date.UTC(year, monthNumber - 1, 1)
+        );
 
-        // Filtrer par statut
-        if (req.query.completed !== undefined) {
-            if (!["true", "false"].includes(req.query.completed)) {
-                return res.status(400).json({
-                    message: "Completed must be true or false"
-                });
+        const endDate = new Date(
+            Date.UTC(year, monthNumber, 1)
+        );
+
+        const tasks = await Task.find({
+            dueDate: {
+                $gte: startDate,
+                $lt: endDate
             }
-
-            filter.completed = req.query.completed === "true";
-        }
-
-        // Rechercher par titre
-        if (req.query.search) {
-            filter.title = {
-                $regex: req.query.search,
-                $options: "i"
-            };
-        }
-
-        const skip = (page - 1) * limit;
-
-        const tasks = await Task.find(filter)
-            .sort({ createdAt: -1 })
-            .skip(skip)
-            .limit(limit);
-
-        const totalTasks = await Task.countDocuments(filter);
-        const totalPages = Math.ceil(totalTasks / limit);
+        }).sort({ dueDate: 1 });
 
         res.status(200).json({
-            tasks,
-            currentPage: page,
-            totalPages,
-            totalTasks,
-            limit
+            month,
+            totalTasks: tasks.length,
+            tasks
         });
-
     } catch (error) {
         res.status(500).json({
             message: error.message
@@ -105,17 +61,67 @@ router.get("/", async (req, res) => {
     }
 });
 
+// GET ALL TASKS + SEARCH + FILTERS + PAGINATION
+router.get("/", async (req, res) => {
+    try {
+        const page = Math.max(1, Number(req.query.page) || 1);
+        const limit = Math.min(
+            100,
+            Math.max(1, Number(req.query.limit) || 10)
+        );
 
-// ==========================================
-// READ ONE - Afficher une tâche par ID
-// GET /api/tasks/:id
-// ==========================================
+        const { completed, search, priority, category } = req.query;
 
+        const filter = {};
+
+        if (completed === "true") {
+            filter.completed = true;
+        } else if (completed === "false") {
+            filter.completed = false;
+        }
+
+        if (search) {
+            filter.title = {
+                $regex: search,
+                $options: "i"
+            };
+        }
+
+        if (priority) {
+            filter.priority = priority;
+        }
+
+        if (category) {
+            filter.category = category;
+        }
+
+        const totalTasks = await Task.countDocuments(filter);
+
+        const tasks = await Task.find(filter)
+            .sort({ createdAt: -1 })
+            .skip((page - 1) * limit)
+            .limit(limit);
+
+        res.status(200).json({
+            tasks,
+            currentPage: page,
+            totalPages: Math.ceil(totalTasks / limit),
+            totalTasks,
+            limit
+        });
+    } catch (error) {
+        res.status(500).json({
+            message: error.message
+        });
+    }
+});
+
+// GET ONE TASK
 router.get("/:id", async (req, res) => {
     try {
         const { id } = req.params;
 
-        if (!isValidId(id)) {
+        if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
                 message: "Invalid task ID"
             });
@@ -130,7 +136,6 @@ router.get("/:id", async (req, res) => {
         }
 
         res.status(200).json(task);
-
     } catch (error) {
         res.status(500).json({
             message: error.message
@@ -138,32 +143,44 @@ router.get("/:id", async (req, res) => {
     }
 });
 
-
-// ==========================================
-// UPDATE - Modifier une tâche
-// PUT /api/tasks/:id
-// ==========================================
-
+// UPDATE TASK
 router.put("/:id", async (req, res) => {
     try {
         const { id } = req.params;
 
-        if (!isValidId(id)) {
+        if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
                 message: "Invalid task ID"
             });
         }
 
-        const updatedTask = await Task.findByIdAndUpdate(
+        const allowedFields = [
+            "title",
+            "description",
+            "completed",
+            "priority",
+            "category",
+            "dueDate"
+        ];
+
+        const updates = {};
+
+        allowedFields.forEach((field) => {
+            if (req.body[field] !== undefined) {
+                updates[field] = req.body[field];
+            }
+        });
+
+        const task = await Task.findByIdAndUpdate(
             id,
-            req.body,
+            updates,
             {
                 new: true,
                 runValidators: true
             }
         );
 
-        if (!updatedTask) {
+        if (!task) {
             return res.status(404).json({
                 message: "Task not found"
             });
@@ -171,9 +188,8 @@ router.put("/:id", async (req, res) => {
 
         res.status(200).json({
             message: "Task updated successfully",
-            task: updatedTask
+            task
         });
-
     } catch (error) {
         res.status(400).json({
             message: error.message
@@ -181,25 +197,20 @@ router.put("/:id", async (req, res) => {
     }
 });
 
-
-// ==========================================
-// DELETE - Supprimer une tâche
-// DELETE /api/tasks/:id
-// ==========================================
-
+// DELETE TASK
 router.delete("/:id", async (req, res) => {
     try {
         const { id } = req.params;
 
-        if (!isValidId(id)) {
+        if (!mongoose.isValidObjectId(id)) {
             return res.status(400).json({
                 message: "Invalid task ID"
             });
         }
 
-        const deletedTask = await Task.findByIdAndDelete(id);
+        const task = await Task.findByIdAndDelete(id);
 
-        if (!deletedTask) {
+        if (!task) {
             return res.status(404).json({
                 message: "Task not found"
             });
@@ -208,7 +219,6 @@ router.delete("/:id", async (req, res) => {
         res.status(200).json({
             message: "Task deleted successfully"
         });
-
     } catch (error) {
         res.status(500).json({
             message: error.message
@@ -216,6 +226,4 @@ router.delete("/:id", async (req, res) => {
     }
 });
 
-
-// Exporter les routes
 module.exports = router;
