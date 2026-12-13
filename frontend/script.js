@@ -1,6 +1,5 @@
 
 const API_URL = "http://localhost:5000/api/tasks";
-
 const PAGE_LIMIT = 5;
 
 let currentPage = 1;
@@ -8,6 +7,12 @@ let totalPages = 1;
 let calendarDate = new Date();
 let calendarTasks = [];
 let isLoading = false;
+let searchTimeout;
+let toastContainer;
+
+// ------------------------------
+// DOM HELPERS
+// ------------------------------
 
 const $ = (id) => document.getElementById(id);
 
@@ -26,6 +31,286 @@ const searchInput = $("searchInput");
 const statusFilter = $("statusFilter");
 const priorityFilter = $("priorityFilter");
 const categoryFilter = $("categoryFilter");
+
+// ------------------------------
+// NOTIFICATION SYSTEM
+// ------------------------------
+
+function createNotificationContainer() {
+    toastContainer = document.createElement("div");
+
+    toastContainer.id = "toastContainer";
+
+    Object.assign(toastContainer.style, {
+        position: "fixed",
+        top: "22px",
+        right: "22px",
+        zIndex: "9999",
+        display: "flex",
+        flexDirection: "column",
+        gap: "10px",
+        width: "min(360px, calc(100vw - 32px))",
+        pointerEvents: "none"
+    });
+
+    document.body.appendChild(toastContainer);
+}
+
+function showToast(message, type = "success") {
+    if (!toastContainer) {
+        createNotificationContainer();
+    }
+
+    const colors = {
+        success: {
+            background: "#eaf8f1",
+            border: "#1eaa78",
+            text: "#167653",
+            icon: "✓"
+        },
+        error: {
+            background: "#fff0f1",
+            border: "#e45d69",
+            text: "#bd3947",
+            icon: "!"
+        },
+        info: {
+            background: "#edf5ff",
+            border: "#478bdc",
+            text: "#2867aa",
+            icon: "i"
+        }
+    };
+
+    const style = colors[type] || colors.info;
+
+    const toast = document.createElement("div");
+
+    Object.assign(toast.style, {
+        display: "flex",
+        alignItems: "center",
+        gap: "12px",
+        padding: "15px 17px",
+        background: style.background,
+        borderLeft: `4px solid ${style.border}`,
+        borderRadius: "10px",
+        boxShadow: "0 8px 25px rgba(0,0,0,.10)",
+        color: style.text,
+        fontFamily: "inherit",
+        fontSize: "13px",
+        fontWeight: "600",
+        opacity: "0",
+        transform: "translateX(20px)",
+        transition: "all .25s ease",
+        pointerEvents: "auto"
+    });
+
+    const icon = document.createElement("span");
+    icon.textContent = style.icon;
+
+    Object.assign(icon.style, {
+        width: "25px",
+        height: "25px",
+        flex: "0 0 25px",
+        display: "grid",
+        placeItems: "center",
+        borderRadius: "50%",
+        background: style.border,
+        color: "#fff",
+        fontWeight: "800"
+    });
+
+    const text = document.createElement("span");
+    text.textContent = message;
+    text.style.flex = "1";
+
+    const closeButton = document.createElement("button");
+    closeButton.type = "button";
+    closeButton.textContent = "×";
+
+    Object.assign(closeButton.style, {
+        border: "0",
+        background: "transparent",
+        color: style.text,
+        fontSize: "20px",
+        cursor: "pointer",
+        padding: "0 3px"
+    });
+
+    closeButton.addEventListener("click", () => {
+        removeToast(toast);
+    });
+
+    toast.append(icon, text, closeButton);
+    toastContainer.appendChild(toast);
+
+    requestAnimationFrame(() => {
+        toast.style.opacity = "1";
+        toast.style.transform = "translateX(0)";
+    });
+
+    const timeout = setTimeout(() => {
+        removeToast(toast);
+    }, 3500);
+
+    toast.addEventListener("mouseenter", () => {
+        clearTimeout(timeout);
+    }, { once: true });
+
+    return toast;
+}
+
+function removeToast(toast) {
+    if (!toast || !toast.parentNode) return;
+
+    toast.style.opacity = "0";
+    toast.style.transform = "translateX(20px)";
+
+    setTimeout(() => {
+        toast.remove();
+    }, 250);
+}
+
+// ------------------------------
+// CUSTOM CONFIRMATION DIALOG
+// ------------------------------
+
+function confirmDialog(message) {
+    return new Promise((resolve) => {
+        const overlay = document.createElement("div");
+
+        Object.assign(overlay.style, {
+            position: "fixed",
+            inset: "0",
+            zIndex: "10000",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+            background: "rgba(25,27,48,.50)",
+            backdropFilter: "blur(4px)"
+        });
+
+        const dialog = document.createElement("div");
+
+        Object.assign(dialog.style, {
+            width: "100%",
+            maxWidth: "390px",
+            padding: "27px",
+            borderRadius: "15px",
+            background: "#fff",
+            boxShadow: "0 20px 60px rgba(0,0,0,.2)",
+            fontFamily: "inherit",
+            textAlign: "center"
+        });
+
+        const icon = document.createElement("div");
+        icon.textContent = "?";
+
+        Object.assign(icon.style, {
+            width: "48px",
+            height: "48px",
+            margin: "0 auto 15px",
+            display: "grid",
+            placeItems: "center",
+            borderRadius: "50%",
+            background: "#fff5e8",
+            color: "#e89b42",
+            fontSize: "25px",
+            fontWeight: "800"
+        });
+
+        const title = document.createElement("h3");
+        title.textContent = "Confirm deletion";
+
+        Object.assign(title.style, {
+            margin: "0 0 9px",
+            color: "#202338",
+            fontSize: "19px"
+        });
+
+        const description = document.createElement("p");
+        description.textContent = message;
+
+        Object.assign(description.style, {
+            color: "#85899e",
+            fontSize: "13px",
+            lineHeight: "1.6",
+            margin: "0 0 23px"
+        });
+
+        const actions = document.createElement("div");
+
+        Object.assign(actions.style, {
+            display: "flex",
+            justifyContent: "center",
+            gap: "10px"
+        });
+
+        const cancelButton = document.createElement("button");
+        cancelButton.type = "button";
+        cancelButton.textContent = "Cancel";
+
+        Object.assign(cancelButton.style, {
+            padding: "11px 18px",
+            border: "1px solid #eceef4",
+            borderRadius: "8px",
+            background: "#fff",
+            color: "#646980",
+            cursor: "pointer",
+            fontWeight: "700"
+        });
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.textContent = "Delete task";
+
+        Object.assign(deleteButton.style, {
+            padding: "11px 18px",
+            border: "0",
+            borderRadius: "8px",
+            background: "#e45d69",
+            color: "#fff",
+            cursor: "pointer",
+            fontWeight: "700"
+        });
+
+        function closeDialog(result) {
+            overlay.remove();
+            resolve(result);
+        }
+
+        cancelButton.addEventListener("click", () => {
+            closeDialog(false);
+        });
+
+        deleteButton.addEventListener("click", () => {
+            closeDialog(true);
+        });
+
+        overlay.addEventListener("click", (event) => {
+            if (event.target === overlay) {
+                closeDialog(false);
+            }
+        });
+
+        const escapeHandler = (event) => {
+            if (event.key === "Escape") {
+                closeDialog(false);
+                document.removeEventListener("keydown", escapeHandler);
+            }
+        };
+
+        document.addEventListener("keydown", escapeHandler);
+
+        actions.append(cancelButton, deleteButton);
+        dialog.append(icon, title, description, actions);
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+
+        deleteButton.focus();
+    });
+}
 
 // ------------------------------
 // HELPERS
@@ -144,8 +429,8 @@ async function loadStatistics() {
         );
 
         const tasks = data.tasks || [];
-
         const total = data.totalTasks ?? tasks.length;
+
         const completed = tasks.filter(
             (task) => task.completed
         ).length;
@@ -174,6 +459,7 @@ async function getTasks() {
     if (isLoading) return;
 
     isLoading = true;
+
     taskContainer.innerHTML =
         '<p class="loading-message">Loading tasks...</p>';
 
@@ -226,7 +512,7 @@ async function getTasks() {
         isLoading = false;
     }
 
-    loadStatistics();
+    await loadStatistics();
 }
 
 function renderTasks(tasks) {
@@ -341,7 +627,7 @@ taskForm.addEventListener("submit", async (event) => {
     };
 
     if (task.title.length < 3) {
-        alert("The title must contain at least 3 characters.");
+        showToast("The title must contain at least 3 characters.", "error");
         return;
     }
 
@@ -362,11 +648,11 @@ taskForm.addEventListener("submit", async (event) => {
         await getTasks();
         await loadCalendar();
 
-        alert("Task created successfully!");
+        showToast("Task created successfully!", "success");
 
     } catch (error) {
         console.error("Create task error:", error);
-        alert(error.message);
+        showToast(error.message, "error");
     } finally {
         saveButton.disabled = false;
         saveButton.textContent = "Save Task";
@@ -380,7 +666,6 @@ taskForm.addEventListener("submit", async (event) => {
 async function openEditModal(id) {
     try {
         const data = await apiRequest(`${API_URL}/${id}`);
-
         const task = data.task || data;
 
         $("editTaskId").value = task._id;
@@ -394,7 +679,7 @@ async function openEditModal(id) {
 
     } catch (error) {
         console.error("Open edit error:", error);
-        alert(error.message);
+        showToast(error.message, "error");
     }
 }
 
@@ -436,9 +721,11 @@ editTaskForm.addEventListener("submit", async (event) => {
         await getTasks();
         await loadCalendar();
 
+        showToast("Task updated successfully!", "success");
+
     } catch (error) {
         console.error("Update task error:", error);
-        alert(error.message);
+        showToast(error.message, "error");
     }
 });
 
@@ -456,9 +743,16 @@ async function toggleTask(id, completed) {
         await getTasks();
         await loadCalendar();
 
+        showToast(
+            completed
+                ? "Task marked as completed!"
+                : "Task marked as pending.",
+            "success"
+        );
+
     } catch (error) {
         console.error("Toggle task error:", error);
-        alert(error.message);
+        showToast(error.message, "error");
         await getTasks();
     }
 }
@@ -468,8 +762,8 @@ async function toggleTask(id, completed) {
 // ------------------------------
 
 async function deleteTask(id) {
-    const confirmed = confirm(
-        "Are you sure you want to delete this task?"
+    const confirmed = await confirmDialog(
+        "Are you sure you want to delete this task? This action cannot be undone."
     );
 
     if (!confirmed) return;
@@ -482,17 +776,17 @@ async function deleteTask(id) {
         await getTasks();
         await loadCalendar();
 
+        showToast("Task deleted successfully!", "success");
+
     } catch (error) {
         console.error("Delete task error:", error);
-        alert(error.message);
+        showToast(error.message, "error");
     }
 }
 
 // ------------------------------
 // FILTERS
 // ------------------------------
-
-let searchTimeout;
 
 searchInput.addEventListener("input", () => {
     clearTimeout(searchTimeout);
@@ -572,7 +866,6 @@ async function loadCalendar() {
 function renderCalendar() {
     const calendarGrid = $("calendarGrid");
 
-    // Remove old calendar days, preserving weekday headings.
     calendarGrid.querySelectorAll(".calendar-day").forEach((day) => {
         day.remove();
     });
@@ -583,12 +876,11 @@ function renderCalendar() {
     const firstDay = new Date(year, month, 1);
     const lastDay = new Date(year, month + 1, 0);
 
-    // Convert Sunday-first index to Monday-first index.
     const startingDay = (firstDay.getDay() + 6) % 7;
-
     const daysInMonth = lastDay.getDate();
 
     const today = new Date();
+
     const todayString = [
         today.getFullYear(),
         String(today.getMonth() + 1).padStart(2, "0"),
@@ -689,6 +981,7 @@ function updateTodayLabel() {
 }
 
 async function initializeApp() {
+    createNotificationContainer();
     updateTodayLabel();
 
     await Promise.all([
