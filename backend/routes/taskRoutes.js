@@ -2,8 +2,12 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const Task = require("../models/Task");
+const { protect } = require("../middleware/authMiddleware");
 
 const router = express.Router();
+
+// Toutes les routes de tâches nécessitent une authentification
+router.use(protect);
 
 // ------------------------------
 // VALIDATION HELPERS
@@ -38,7 +42,6 @@ const validateTaskInput = (body, isUpdate = false) => {
 
     const receivedFields = Object.keys(body);
 
-    // Reject fields that are not allowed
     const unknownFields = receivedFields.filter(
         field => !allowedFields.includes(field)
     );
@@ -50,7 +53,10 @@ const validateTaskInput = (body, isUpdate = false) => {
     }
 
     // TITLE
-    if (!isUpdate || Object.prototype.hasOwnProperty.call(body, "title")) {
+    if (
+        !isUpdate ||
+        Object.prototype.hasOwnProperty.call(body, "title")
+    ) {
         if (typeof body.title !== "string") {
             errors.push("Title is required and must be text");
         } else {
@@ -143,7 +149,10 @@ router.post("/", async (req, res, next) => {
             });
         }
 
-        const task = await Task.create(updates);
+        const task = await Task.create({
+            ...updates,
+            user: req.userId
+        });
 
         res.status(201).json({
             success: true,
@@ -157,7 +166,6 @@ router.post("/", async (req, res, next) => {
 
 // ------------------------------
 // CALENDAR
-// IMPORTANT: Keep this route before /:id
 // ------------------------------
 
 router.get("/calendar", async (req, res, next) => {
@@ -189,6 +197,7 @@ router.get("/calendar", async (req, res, next) => {
         );
 
         const tasks = await Task.find({
+            user: req.userId,
             dueDate: {
                 $gte: startDate,
                 $lt: endDate
@@ -207,7 +216,8 @@ router.get("/calendar", async (req, res, next) => {
 });
 
 // ------------------------------
-// GET TASKS WITH GLOBAL SORTING
+// GET TASKS WITH FILTERS, SEARCH,
+// PAGINATION AND SORTING
 // ------------------------------
 
 router.get("/", async (req, res, next) => {
@@ -224,12 +234,16 @@ router.get("/", async (req, res, next) => {
         } = req.query;
 
         page = Math.max(1, parseInt(page, 10) || 1);
+
         limit = Math.min(
             100,
             Math.max(1, parseInt(limit, 10) || 5)
         );
 
-        const filter = {};
+        // IMPORTANT: Only the connected user's tasks
+        const filter = {
+            user: req.userId
+        };
 
         // Search by title
         if (search && search.trim()) {
@@ -242,11 +256,14 @@ router.get("/", async (req, res, next) => {
         // Status filter
         if (status === "completed" || completed === "true") {
             filter.completed = true;
-        } else if (status === "pending" || completed === "false") {
+        } else if (
+            status === "pending" ||
+            completed === "false"
+        ) {
             filter.completed = false;
         }
 
-        // Validate priority filter
+        // Priority filter
         if (priority && priority !== "all") {
             if (!priorities.includes(priority)) {
                 return res.status(400).json({
@@ -258,7 +275,7 @@ router.get("/", async (req, res, next) => {
             filter.priority = priority;
         }
 
-        // Validate category filter
+        // Category filter
         if (category && category !== "all") {
             if (!categories.includes(category)) {
                 return res.status(400).json({
@@ -270,7 +287,7 @@ router.get("/", async (req, res, next) => {
             filter.category = category;
         }
 
-        // Global sorting
+        // Sorting
         const sortOptions = {
             newest: { createdAt: -1 },
             oldest: { createdAt: 1 },
@@ -359,7 +376,10 @@ router.get("/:id", async (req, res, next) => {
             });
         }
 
-        const task = await Task.findById(req.params.id);
+        const task = await Task.findOne({
+            _id: req.params.id,
+            user: req.userId
+        });
 
         if (!task) {
             return res.status(404).json({
@@ -410,8 +430,11 @@ router.put("/:id", async (req, res, next) => {
             });
         }
 
-        const task = await Task.findByIdAndUpdate(
-            req.params.id,
+        const task = await Task.findOneAndUpdate(
+            {
+                _id: req.params.id,
+                user: req.userId
+            },
             updates,
             {
                 new: true,
@@ -449,7 +472,10 @@ router.delete("/:id", async (req, res, next) => {
             });
         }
 
-        const task = await Task.findByIdAndDelete(req.params.id);
+        const task = await Task.findOneAndDelete({
+            _id: req.params.id,
+            user: req.userId
+        });
 
         if (!task) {
             return res.status(404).json({

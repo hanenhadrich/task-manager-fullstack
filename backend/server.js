@@ -14,6 +14,7 @@ const {
 
 // Importer les routes
 const taskRoutes = require("./routes/taskRoutes");
+const authRoutes = require("./routes/authRoutes");
 
 // Middlewares principaux
 app.use(cors());
@@ -26,6 +27,9 @@ app.get("/", (req, res) => {
         message: "Welcome to Task Manager API!"
     });
 });
+
+// Routes d'authentification
+app.use("/api/auth", authRoutes);
 
 // Routes des tâches
 app.use("/api/tasks", taskRoutes);

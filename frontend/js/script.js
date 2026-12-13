@@ -1,5 +1,6 @@
 
 const API_URL = "http://localhost:5000/api/tasks";
+const TOKEN_KEY = "taskflowToken";
 const PAGE_LIMIT = 5;
 
 let currentPage = 1;
@@ -31,6 +32,22 @@ const searchInput = $("searchInput");
 const statusFilter = $("statusFilter");
 const priorityFilter = $("priorityFilter");
 const categoryFilter = $("categoryFilter");
+
+// ------------------------------
+// AUTHENTICATION
+// ------------------------------
+
+function redirectToLogin() {
+    if (window.location.pathname.endsWith("/login.html")) {
+        return;
+    }
+
+    window.location.href = "./login.html";
+}
+
+function getAuthToken() {
+    return localStorage.getItem(TOKEN_KEY);
+}
 
 // ------------------------------
 // SORT CONTROL
@@ -619,15 +636,23 @@ function getTaskFormData(prefix = "") {
 }
 
 // ------------------------------
-// API REQUEST
+// API REQUEST WITH JWT
 // ------------------------------
 
 async function apiRequest(url, options = {}) {
+    const token = getAuthToken();
+
+    if (!token) {
+        redirectToLogin();
+        throw new Error("Please log in to continue.");
+    }
+
     const response = await fetch(url, {
         ...options,
         headers: {
             "Content-Type": "application/json",
-            ...(options.headers || {})
+            ...(options.headers || {}),
+            Authorization: `Bearer ${token}`
         }
     });
 
@@ -637,6 +662,14 @@ async function apiRequest(url, options = {}) {
         data = await response.json();
     } catch {
         data = {};
+    }
+
+    if (response.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem("taskflowUser");
+        redirectToLogin();
+
+        throw new Error("Your session has expired. Please log in again.");
     }
 
     if (!response.ok) {
@@ -729,7 +762,7 @@ async function getTasks() {
 
         taskContainer.innerHTML = `
             <p class="empty-message">
-                Unable to load tasks. Please check that the backend is running.
+                Unable to load tasks.
                 <br><br>${escapeHTML(error.message)}
             </p>
         `;
@@ -1233,6 +1266,11 @@ function updateTodayLabel() {
 }
 
 async function initializeApp() {
+    if (!getAuthToken()) {
+        redirectToLogin();
+        return;
+    }
+
     createNotificationContainer();
     createSortControl();
     setupTitleValidation("title");
@@ -1246,3 +1284,114 @@ async function initializeApp() {
 }
 
 initializeApp();
+
+// ------------------------------
+// CUSTOM LOGOUT CONFIRMATION
+// ------------------------------
+
+const logoutBtn = document.getElementById("logoutBtn");
+const logoutModal = document.getElementById("logoutModal");
+const cancelLogout = document.getElementById("cancelLogout");
+const confirmLogout = document.getElementById("confirmLogout");
+
+if (logoutBtn && logoutModal) {
+    logoutBtn.addEventListener("click", () => {
+        logoutModal.classList.add("show");
+    });
+
+    if (cancelLogout) {
+        cancelLogout.addEventListener("click", () => {
+            logoutModal.classList.remove("show");
+        });
+    }
+
+    logoutModal.addEventListener("click", (event) => {
+        if (event.target === logoutModal) {
+            logoutModal.classList.remove("show");
+        }
+    });
+
+    if (confirmLogout) {
+        confirmLogout.addEventListener("click", () => {
+            localStorage.removeItem("taskflowToken");
+            localStorage.removeItem("taskflowUser");
+
+            window.location.href = "./login.html";
+        });
+    }
+}
+
+// ------------------------------
+// DISPLAY CONNECTED USER PROFILE
+// ------------------------------
+
+function displayUserProfile() {
+    const savedUser = localStorage.getItem("taskflowUser");
+
+    const profileName = document.getElementById("profileName");
+    const profileAvatar = document.getElementById("profileAvatar");
+
+    if (!profileName || !profileAvatar) return;
+
+    if (!savedUser) return;
+
+    try {
+        const user = JSON.parse(savedUser);
+
+        if (user.name) {
+            profileName.textContent = user.name;
+            profileAvatar.textContent =
+                user.name.trim().charAt(0).toUpperCase();
+        }
+    } catch (error) {
+        console.error("Unable to load user profile:", error);
+    }
+}
+
+displayUserProfile();
+
+// ------------------------------
+// PERSONALIZED DASHBOARD GREETING
+// ------------------------------
+
+function displayDashboardGreeting() {
+    const greetingTitle = document.getElementById("greetingTitle");
+    const greetingMessage = document.getElementById("greetingMessage");
+
+    if (!greetingTitle || !greetingMessage) return;
+
+    let userName = "there";
+
+    const savedUser = localStorage.getItem("taskflowUser");
+
+    if (savedUser) {
+        try {
+            const user = JSON.parse(savedUser);
+
+            if (user.name) {
+                userName = user.name.trim().split(" ")[0];
+            }
+        } catch (error) {
+            console.error("Unable to load user name:", error);
+        }
+    }
+
+    const currentHour = new Date().getHours();
+
+    let greeting;
+
+    if (currentHour < 12) {
+        greeting = "Good morning";
+    } else if (currentHour < 18) {
+        greeting = "Good afternoon";
+    } else {
+        greeting = "Good evening";
+    }
+
+    greetingTitle.textContent = `${greeting}, ${userName}!`;
+
+    greetingMessage.textContent =
+        "Welcome back to TaskFlow. Here's an overview of your tasks.";
+}
+
+displayDashboardGreeting();

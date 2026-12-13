@@ -1,17 +1,21 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TaskFlow | Task Manager</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="../css/style.css">
 </head>
+
 <body>
+
     <div class="app-layout">
 
         <!-- SIDEBAR -->
         <aside class="sidebar">
+
             <a href="#" class="brand">
                 <span class="brand-icon">✓</span>
                 <span>TaskFlow</span>
@@ -23,21 +27,35 @@
                 <a class="nav-link active" href="#dashboard">
                     <span>▦</span> Dashboard
                 </a>
+
                 <a class="nav-link" href="#tasks">
                     <span>☑</span> My Tasks
                 </a>
+
                 <a class="nav-link" href="#calendar">
                     <span>▦</span> Calendar
                 </a>
             </nav>
 
+            <!-- USER PROFILE AND LOGOUT -->
             <div class="sidebar-bottom">
-                <div class="profile-avatar">H</div>
-                <div>
-                    <strong>My Workspace</strong>
-                    <small>Personal account</small>
+
+                <div class="profile-info">
+                    <div class="profile-avatar" id="profileAvatar">U</div>
+
+                    <div>
+                        <strong id="profileName">My Workspace</strong>
+                        <small>Personal account</small>
+                    </div>
                 </div>
+
+                <button type="button" id="logoutBtn" class="logout-btn">
+                    <span>↪</span>
+                    Logout
+                </button>
+
             </div>
+
         </aside>
 
         <!-- MAIN CONTENT -->
@@ -45,6 +63,7 @@
 
             <!-- HEADER -->
             <header class="topbar">
+
                 <div>
                     <p class="eyebrow">YOUR WORKSPACE</p>
                     <h1 id="todayLabel">Dashboard</h1>
@@ -53,17 +72,26 @@
                 <button class="primary-btn" id="createTaskBtn">
                     <span>＋</span> Add Task
                 </button>
+
             </header>
 
             <!-- WELCOME -->
             <section class="welcome-section" id="dashboard">
+
                 <div>
                     <p class="eyebrow light">TASK OVERVIEW</p>
-                    <h2>Stay focused. Get things done.</h2>
-                    <p>Organize your work and keep track of your progress.</p>
+
+                    <h2 id="greetingTitle">
+                        Welcome to TaskFlow!
+                    </h2>
+
+                    <p id="greetingMessage">
+                        Organize your work and keep track of your progress.
+                    </p>
                 </div>
 
                 <div class="welcome-decoration">✓</div>
+
             </section>
 
             <!-- STATISTICS -->
@@ -114,6 +142,7 @@
 
                     <div class="search-box">
                         <span>⌕</span>
+
                         <input
                             type="text"
                             id="searchInput"
@@ -151,6 +180,7 @@
 
                 <!-- PAGINATION -->
                 <div class="pagination">
+
                     <button id="previousBtn" class="secondary-btn">
                         ← Previous
                     </button>
@@ -160,6 +190,7 @@
                     <button id="nextBtn" class="secondary-btn">
                         Next →
                     </button>
+
                 </div>
 
             </section>
@@ -168,12 +199,14 @@
             <section class="content-section calendar-section" id="calendar">
 
                 <div class="section-heading">
+
                     <div>
                         <p class="eyebrow">PLAN AHEAD</p>
                         <h2>Task Calendar</h2>
                     </div>
 
                     <div class="calendar-controls">
+
                         <button
                             id="previousMonth"
                             class="icon-btn"
@@ -187,12 +220,15 @@
                             class="icon-btn"
                             aria-label="Next month"
                         >›</button>
+
                     </div>
+
                 </div>
 
                 <div class="calendar-card">
 
                     <div class="calendar-grid" id="calendarGrid">
+
                         <div class="weekday">Mon</div>
                         <div class="weekday">Tue</div>
                         <div class="weekday">Wed</div>
@@ -200,11 +236,13 @@
                         <div class="weekday">Fri</div>
                         <div class="weekday">Sat</div>
                         <div class="weekday">Sun</div>
+
                     </div>
 
                     <p id="calendarMessage" class="calendar-message"></p>
 
                 </div>
+
             </section>
 
             <!-- FOOTER -->
@@ -213,6 +251,7 @@
             </footer>
 
         </main>
+
     </div>
 
     <!-- CREATE TASK MODAL -->
@@ -226,9 +265,11 @@
         >
 
             <div class="modal-header">
+
                 <div>
                     <p class="eyebrow">NEW TASK</p>
                     <h2 id="createModalTitle">Create a task</h2>
+
                     <p class="modal-subtitle">
                         Add the details of your new task below.
                     </p>
@@ -240,9 +281,9 @@
                     id="closeCreateModal"
                     aria-label="Close"
                 >×</button>
+
             </div>
 
-            <!-- novalidate lets JavaScript display custom validation -->
             <form id="taskForm" novalidate>
 
                 <label for="title">
@@ -316,7 +357,9 @@
                 </div>
 
             </form>
+
         </div>
+
     </div>
 
     <!-- EDIT TASK MODAL -->
@@ -330,9 +373,11 @@
         >
 
             <div class="modal-header">
+
                 <div>
                     <p class="eyebrow">UPDATE TASK</p>
                     <h2 id="editModalTitle">Edit task</h2>
+
                     <p class="modal-subtitle">
                         Make changes to your task details.
                     </p>
@@ -344,9 +389,9 @@
                     id="closeModal"
                     aria-label="Close"
                 >×</button>
+
             </div>
 
-            <!-- novalidate lets JavaScript display custom validation -->
             <form id="editTaskForm" novalidate>
 
                 <input type="hidden" id="editTaskId">
@@ -416,11 +461,50 @@
                 </div>
 
             </form>
+
         </div>
+
+    </div>
+
+    <!-- LOGOUT CONFIRMATION MODAL -->
+    <div class="logout-modal-overlay" id="logoutModal">
+
+        <div class="logout-modal">
+
+            <div class="logout-modal-icon">↪</div>
+
+            <h2>Log out?</h2>
+
+            <p>
+                Are you sure you want to log out of your account?
+            </p>
+
+            <div class="logout-modal-actions">
+
+                <button
+                    type="button"
+                    id="cancelLogout"
+                    class="cancel-logout"
+                >
+                    Cancel
+                </button>
+
+                <button
+                    type="button"
+                    id="confirmLogout"
+                    class="confirm-logout"
+                >
+                    Yes, log out
+                </button>
+
+            </div>
+
+        </div>
+
     </div>
 
     <!-- JAVASCRIPT -->
-    <script src="script.js"></script>
+    <script src="../js/script.js"></script>
 
 </body>
 </html>
