@@ -1,5 +1,5 @@
 
-// Display messages
+// DISPLAY AUTH MESSAGES
 function showAuthMessage(message, type = "error") {
     const authMessage = document.getElementById("authMessage");
 
@@ -9,14 +9,29 @@ function showAuthMessage(message, type = "error") {
     authMessage.className = `auth-message ${type}`;
 }
 
-// Display messages
-function showAuthMessage(message, type = "error") {
-    const authMessage = document.getElementById("authMessage");
+// PASSWORD VALIDATION
+function validatePassword(password) {
+    if (password.length < 8) {
+        return "Password must contain at least 8 characters.";
+    }
 
-    if (!authMessage) return;
+    if (!/[A-Z]/.test(password)) {
+        return "Password must contain at least one uppercase letter.";
+    }
 
-    authMessage.textContent = message;
-    authMessage.className = `auth-message ${type}`;
+    if (!/[a-z]/.test(password)) {
+        return "Password must contain at least one lowercase letter.";
+    }
+
+    if (!/[0-9]/.test(password)) {
+        return "Password must contain at least one number.";
+    }
+
+    if (!/[!@#$%^&*(),.?":{}|<>_\-+=\[\]\\\/;'`~]/.test(password)) {
+        return "Password must contain at least one special character.";
+    }
+
+    return null;
 }
 
 // LOGIN
@@ -71,7 +86,6 @@ if (loginForm) {
     });
 }
 
-
 // REGISTER
 const registerForm = document.getElementById("registerForm");
 
@@ -92,13 +106,15 @@ if (registerForm) {
             return;
         }
 
-        if (name.length < 2) {
-            showAuthMessage("Name must contain at least 2 characters.");
+        if (name.length < 2 || name.length > 50) {
+            showAuthMessage("Name must contain between 2 and 50 characters.");
             return;
         }
 
-        if (password.length < 6) {
-            showAuthMessage("Password must contain at least 6 characters.");
+        const passwordError = validatePassword(password);
+
+        if (passwordError) {
+            showAuthMessage(passwordError);
             return;
         }
 

@@ -1,4 +1,3 @@
-
 const API_URL = "http://localhost:5000/api/tasks";
 const TOKEN_KEY = "taskflowToken";
 const PAGE_LIMIT = 5;
@@ -14,6 +13,26 @@ let searchTimeout;
 let toastContainer;
 let sortSelect;
 let currentSort = "newest";
+
+// ------------------------------
+// NOTIFICATION CENTER
+// ------------------------------
+
+let notificationTasks = [];
+let notifications = [];
+
+function getCurrentNotificationUserId() {
+    try {
+        const user = JSON.parse(localStorage.getItem("taskflowUser") || "{}");
+        return user._id || user.id || user.userId || "guest";
+    } catch (error) {
+        console.error("Error reading current user:", error);
+        return "guest";
+    }
+}
+
+const NOTIFICATION_STORAGE_KEY =
+    `taskflowNotifications_${getCurrentNotificationUserId()}`;
 
 const $ = (id) => document.getElementById(id);
 
@@ -82,6 +101,8 @@ function createSortControl() {
     const options = [
         { value: "newest", text: "Newest first" },
         { value: "oldest", text: "Oldest first" },
+        { value: "dueDateNearest", text: "Due date: Nearest first" },
+        { value: "dueDateFarthest", text: "Due date: Farthest first" },
         { value: "dueDate", text: "Due date" },
         { value: "priority", text: "Priority" },
         { value: "alphabetical", text: "Alphabetical (A-Z)" }
@@ -103,7 +124,7 @@ function createSortControl() {
         fontSize: "13px",
         fontWeight: "600",
         cursor: "pointer",
-        minWidth: "170px"
+        minWidth: "210px"
     });
 
     sortSelect.value = currentSort;
@@ -119,7 +140,7 @@ function createSortControl() {
 }
 
 // ------------------------------
-// MODERN NOTIFICATIONS
+// MODERN TOAST NOTIFICATIONS
 // ------------------------------
 
 function createNotificationContainer() {
@@ -171,7 +192,6 @@ function showToast(message, type = "success") {
     };
 
     const config = configurations[type] || configurations.info;
-
     const toast = document.createElement("div");
 
     Object.assign(toast.style, {
@@ -311,6 +331,279 @@ function removeToast(toast) {
     setTimeout(() => {
         toast.remove();
     }, 300);
+}
+
+// ------------------------------
+// NOTIFICATION CENTER - TASKFLOW
+// ------------------------------
+
+function getSavedNotifications() {
+    try {
+        const saved = localStorage.getItem(NOTIFICATION_STORAGE_KEY);
+        return saved ? JSON.parse(saved) : [];
+    } catch (error) {
+        console.error("Unable to read notifications:", error);
+        return [];
+    }
+}
+
+function saveNotifications() {
+    localStorage.setItem(
+        NOTIFICATION_STORAGE_KEY,
+        JSON.stringify(notifications)
+    );
+}
+
+// Correct date handling
+function getNotificationDate(dateValue) {
+    if (!dateValue) return null;
+
+    const value = String(dateValue);
+
+    const dateOnlyMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+    if (dateOnlyMatch) {
+        const [, year, month, day] = dateOnlyMatch;
+
+        return new Date(
+            Number(year),
+            Number(month) - 1,
+            Number(day)
+        );
+    }
+
+    const date = new Date(dateValue);
+
+    if (Number.isNaN(date.getTime())) return null;
+
+    return new Date(
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate()
+    );
+}
+
+function generateNotifications(tasks) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const generated = [];
+
+    tasks.forEach((task) => {
+        if (task.completed) return;
+
+        const dueDate = getNotificationDate(task.dueDate);
+
+        if (dueDate) {
+            const difference = Math.round(
+                (dueDate - today) / (1000 * 60 * 60 * 24)
+            );
+
+            if (difference < 0) {
+                generated.push({
+                    id: `overdue-${task._id}`,
+                    taskId: task._id,
+                    type: "danger",
+                    icon: "!",
+                    title: "Overdue task",
+                    message: `"${task.title}" is overdue.`,
+                    date: task.dueDate
+                });
+            } else if (difference <= 3) {
+                generated.push({
+                    id: `upcoming-${task._id}`,
+                    taskId: task._id,
+                    type: "warning",
+                    icon: "◷",
+                    title: "Upcoming deadline",
+                    message: `"${task.title}" is due ${
+                        difference === 0
+                            ? "today"
+                            : difference === 1
+                                ? "tomorrow"
+                                : `in ${difference} days`
+                    }.`,
+                    date: task.dueDate
+                });
+            }
+        } else {
+            generated.push({
+                id: `pending-${task._id}`,
+                taskId: task._id,
+                type: "info",
+                icon: "•",
+                title: "Pending task",
+                message: `"${task.title}" is still pending.`,
+                date: null
+            });
+        }
+    });
+
+    const previous = getSavedNotifications();
+
+    notifications = generated.map((notification) => {
+        const oldNotification = previous.find(
+            (item) => item.id === notification.id
+        );
+
+        return {
+            ...notification,
+            read: oldNotification ? oldNotification.read : false
+        };
+    });
+
+    saveNotifications();
+    renderNotifications();
+}
+
+function formatNotificationDate(dateValue) {
+    if (!dateValue) return "No deadline";
+
+    return formatDate(dateValue);
+}
+
+function renderNotifications() {
+    const list = $("notificationList");
+    const badge = $("notificationBadge");
+    const count = $("notificationCount");
+
+    if (!list || !badge || !count) return;
+
+    const unreadCount = notifications.filter(
+        (notification) => !notification.read
+    ).length;
+
+    badge.textContent = unreadCount > 99 ? "99+" : unreadCount;
+    badge.classList.toggle("hidden", unreadCount === 0);
+
+    count.textContent = unreadCount === 0
+        ? "No new notifications"
+        : `${unreadCount} unread notification(s)`;
+
+    if (notifications.length === 0) {
+        list.innerHTML = `
+            <div class="notification-empty">
+                <span>✓</span>
+                <p>You're all caught up!</p>
+            </div>
+        `;
+        return;
+    }
+
+    list.innerHTML = notifications.map((notification) => `
+        <article
+            class="notification-item ${notification.read ? "" : "unread"}"
+            data-notification-id="${escapeHTML(notification.id)}"
+            data-task-id="${escapeHTML(notification.taskId)}"
+        >
+            <div class="notification-icon ${notification.type}">
+                ${escapeHTML(notification.icon)}
+            </div>
+
+            <div class="notification-content">
+                <h4>${escapeHTML(notification.title)}</h4>
+                <p>${escapeHTML(notification.message)}</p>
+
+                <span class="notification-time">
+                    ${escapeHTML(formatNotificationDate(notification.date))}
+                </span>
+            </div>
+
+            ${
+                notification.read
+                    ? ""
+                    : '<span class="notification-dot"></span>'
+            }
+        </article>
+    `).join("");
+}
+
+function markNotificationAsRead(id) {
+    const notification = notifications.find(
+        (item) => item.id === id
+    );
+
+    if (!notification) return;
+
+    notification.read = true;
+
+    saveNotifications();
+    renderNotifications();
+}
+
+function markAllNotificationsAsRead() {
+    notifications.forEach((notification) => {
+        notification.read = true;
+    });
+
+    saveNotifications();
+    renderNotifications();
+}
+
+async function refreshNotificationTasks() {
+    try {
+        const data = await apiRequest(
+            `${API_URL}?page=1&limit=100`
+        );
+
+        notificationTasks = data.tasks || [];
+
+        generateNotifications(notificationTasks);
+    } catch (error) {
+        console.error("Notification refresh error:", error);
+    }
+}
+
+function setupNotificationCenter() {
+    const bell = $("notificationBell");
+    const panel = $("notificationPanel");
+    const markAllButton = $("markAllRead");
+    const list = $("notificationList");
+
+    if (!bell || !panel || !markAllButton || !list) {
+        console.warn("Notification HTML elements were not found.");
+        return;
+    }
+
+    bell.addEventListener("click", (event) => {
+        event.stopPropagation();
+
+        const isOpen = panel.classList.toggle("show");
+
+        bell.setAttribute("aria-expanded", String(isOpen));
+    });
+
+    document.addEventListener("click", (event) => {
+        if (
+            !panel.contains(event.target) &&
+            !bell.contains(event.target)
+        ) {
+            panel.classList.remove("show");
+            bell.setAttribute("aria-expanded", "false");
+        }
+    });
+
+    markAllButton.addEventListener("click", () => {
+        markAllNotificationsAsRead();
+    });
+
+    list.addEventListener("click", async (event) => {
+        const item = event.target.closest(".notification-item");
+
+        if (!item) return;
+
+        const notificationId = item.dataset.notificationId;
+        const taskId = item.dataset.taskId;
+
+        markNotificationAsRead(notificationId);
+
+        panel.classList.remove("show");
+        bell.setAttribute("aria-expanded", "false");
+
+        if (taskId) {
+            await openEditModal(taskId);
+        }
+    });
 }
 
 // ------------------------------
@@ -823,9 +1116,10 @@ function renderTasks(tasks) {
                             ${escapeHTML(task.category || "Other")}
                         </span>
 
-                        ${task.completed
-                            ? '<span class="pill status-pill">Completed</span>'
-                            : '<span class="pill" style="background:#f1f2f6;color:#747990;">Pending</span>'
+                        ${
+                            task.completed
+                                ? '<span class="pill status-pill">Completed</span>'
+                                : '<span class="pill" style="background:#f1f2f6;color:#747990;">Pending</span>'
                         }
 
                         ${dueDate}
@@ -915,6 +1209,7 @@ taskForm.addEventListener("submit", async (event) => {
 
         await getTasks();
         await loadCalendar();
+        await refreshNotificationTasks();
 
         showToast("Task created successfully!");
     } catch (error) {
@@ -1008,6 +1303,7 @@ editTaskForm.addEventListener("submit", async (event) => {
 
         await getTasks();
         await loadCalendar();
+        await refreshNotificationTasks();
 
         showToast("Task updated successfully!");
     } catch (error) {
@@ -1036,6 +1332,7 @@ async function toggleTask(id, completed) {
 
         await getTasks();
         await loadCalendar();
+        await refreshNotificationTasks();
 
         showToast(
             completed
@@ -1067,6 +1364,7 @@ async function deleteTask(id) {
 
         await getTasks();
         await loadCalendar();
+        await refreshNotificationTasks();
 
         showToast("Task deleted successfully!");
     } catch (error) {
@@ -1273,52 +1571,102 @@ async function initializeApp() {
 
     createNotificationContainer();
     createSortControl();
+
     setupTitleValidation("title");
     setupTitleValidation("editTitle");
+
+    setupNotificationCenter();
+
     updateTodayLabel();
 
     await Promise.all([
         getTasks(),
-        loadCalendar()
+        loadCalendar(),
+        refreshNotificationTasks()
     ]);
 }
 
 initializeApp();
 
 // ------------------------------
+// PROFILE DROPDOWN MENU
+// ------------------------------
+
+const profileMenuToggle = $("profileMenuToggle");
+const profileDropdown = $("profileDropdown");
+const profileMenuLogout = $("profileMenuLogout");
+
+function closeProfileDropdown() {
+    if (!profileMenuToggle || !profileDropdown) return;
+
+    profileDropdown.classList.remove("show");
+    profileMenuToggle.setAttribute("aria-expanded", "false");
+}
+
+if (profileMenuToggle && profileDropdown) {
+    profileMenuToggle.addEventListener("click", (event) => {
+        event.stopPropagation();
+
+        const isOpen = profileDropdown.classList.toggle("show");
+
+        profileMenuToggle.setAttribute(
+            "aria-expanded",
+            String(isOpen)
+        );
+    });
+
+    document.addEventListener("click", (event) => {
+        if (
+            !profileDropdown.contains(event.target) &&
+            !profileMenuToggle.contains(event.target)
+        ) {
+            closeProfileDropdown();
+        }
+    });
+
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            closeProfileDropdown();
+        }
+    });
+}
+
+// ------------------------------
 // CUSTOM LOGOUT CONFIRMATION
 // ------------------------------
 
-const logoutBtn = document.getElementById("logoutBtn");
-const logoutModal = document.getElementById("logoutModal");
-const cancelLogout = document.getElementById("cancelLogout");
-const confirmLogout = document.getElementById("confirmLogout");
+const logoutModal = $("logoutModal");
+const cancelLogout = $("cancelLogout");
+const confirmLogout = $("confirmLogout");
 
-if (logoutBtn && logoutModal) {
-    logoutBtn.addEventListener("click", () => {
+if (profileMenuLogout && logoutModal) {
+    profileMenuLogout.addEventListener("click", () => {
+        closeProfileDropdown();
         logoutModal.classList.add("show");
     });
+}
 
-    if (cancelLogout) {
-        cancelLogout.addEventListener("click", () => {
-            logoutModal.classList.remove("show");
-        });
-    }
+if (cancelLogout && logoutModal) {
+    cancelLogout.addEventListener("click", () => {
+        logoutModal.classList.remove("show");
+    });
+}
 
+if (logoutModal) {
     logoutModal.addEventListener("click", (event) => {
         if (event.target === logoutModal) {
             logoutModal.classList.remove("show");
         }
     });
+}
 
-    if (confirmLogout) {
-        confirmLogout.addEventListener("click", () => {
-            localStorage.removeItem("taskflowToken");
-            localStorage.removeItem("taskflowUser");
+if (confirmLogout) {
+    confirmLogout.addEventListener("click", () => {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem("taskflowUser");
 
-            window.location.href = "./login.html";
-        });
-    }
+        window.location.href = "./login.html";
+    });
 }
 
 // ------------------------------
@@ -1328,20 +1676,19 @@ if (logoutBtn && logoutModal) {
 function displayUserProfile() {
     const savedUser = localStorage.getItem("taskflowUser");
 
-    const profileName = document.getElementById("profileName");
-    const profileAvatar = document.getElementById("profileAvatar");
+    const profileName = $("profileName");
+    const profileAvatar = $("profileAvatar");
 
-    if (!profileName || !profileAvatar) return;
-
-    if (!savedUser) return;
+    if (!profileName || !profileAvatar || !savedUser) return;
 
     try {
         const user = JSON.parse(savedUser);
 
         if (user.name) {
             profileName.textContent = user.name;
+
             profileAvatar.textContent =
-                user.name.trim().charAt(0).toUpperCase();
+                user.name.trim().charAt(0).toUpperCase() || "U";
         }
     } catch (error) {
         console.error("Unable to load user profile:", error);
@@ -1355,8 +1702,8 @@ displayUserProfile();
 // ------------------------------
 
 function displayDashboardGreeting() {
-    const greetingTitle = document.getElementById("greetingTitle");
-    const greetingMessage = document.getElementById("greetingMessage");
+    const greetingTitle = $("greetingTitle");
+    const greetingMessage = $("greetingMessage");
 
     if (!greetingTitle || !greetingMessage) return;
 

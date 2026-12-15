@@ -202,7 +202,10 @@ router.get("/calendar", async (req, res, next) => {
                 $gte: startDate,
                 $lt: endDate
             }
-        }).sort({ dueDate: 1, createdAt: -1 });
+        }).sort({
+            dueDate: 1,
+            createdAt: -1
+        });
 
         res.status(200).json({
             success: true,
@@ -240,7 +243,7 @@ router.get("/", async (req, res, next) => {
             Math.max(1, parseInt(limit, 10) || 5)
         );
 
-        // IMPORTANT: Only the connected user's tasks
+        // Only the connected user's tasks
         const filter = {
             user: req.userId
         };
@@ -287,7 +290,7 @@ router.get("/", async (req, res, next) => {
             filter.category = category;
         }
 
-        // Sorting
+        // Sorting options
         const sortOptions = {
             newest: { createdAt: -1 },
             oldest: { createdAt: 1 },
@@ -297,7 +300,9 @@ router.get("/", async (req, res, next) => {
 
         const validSorts = [
             ...Object.keys(sortOptions),
-            "priority"
+            "priority",
+            "dueDateNearest",
+            "dueDateFarthest"
         ];
 
         if (!validSorts.includes(sort)) {
@@ -309,26 +314,49 @@ router.get("/", async (req, res, next) => {
 
         const totalTasks = await Task.countDocuments(filter);
 
+        // Convert user ID for MongoDB aggregation
+        const aggregateFilter = {
+            ...filter,
+            user: new mongoose.Types.ObjectId(
+                String(req.userId)
+            )
+        };
+
+        const skip = (page - 1) * limit;
+
         let tasks;
+
+        // ------------------------------
+        // PRIORITY SORTING
+        // High -> Medium -> Low
+        // ------------------------------
 
         if (sort === "priority") {
             tasks = await Task.aggregate([
-                { $match: filter },
+                {
+                    $match: aggregateFilter
+                },
                 {
                     $addFields: {
                         priorityRank: {
                             $switch: {
                                 branches: [
                                     {
-                                        case: { $eq: ["$priority", "High"] },
+                                        case: {
+                                            $eq: ["$priority", "High"]
+                                        },
                                         then: 1
                                     },
                                     {
-                                        case: { $eq: ["$priority", "Medium"] },
+                                        case: {
+                                            $eq: ["$priority", "Medium"]
+                                        },
                                         then: 2
                                     },
                                     {
-                                        case: { $eq: ["$priority", "Low"] },
+                                        case: {
+                                            $eq: ["$priority", "Low"]
+                                        },
                                         then: 3
                                     }
                                 ],
@@ -337,15 +365,88 @@ router.get("/", async (req, res, next) => {
                         }
                     }
                 },
-                { $sort: { priorityRank: 1, createdAt: -1 } },
-                { $skip: (page - 1) * limit },
-                { $limit: limit },
-                { $project: { priorityRank: 0 } }
+                {
+                    $sort: {
+                        priorityRank: 1,
+                        createdAt: -1
+                    }
+                },
+                {
+                    $skip: skip
+                },
+                {
+                    $limit: limit
+                },
+                {
+                    $project: {
+                        priorityRank: 0
+                    }
+                }
             ]);
-        } else {
+        }
+
+        // ------------------------------
+        // DUE DATE SORTING
+        // Nearest first / Farthest first
+        // Tasks without due date stay last
+        // ------------------------------
+
+        else if (
+            sort === "dueDateNearest" ||
+            sort === "dueDateFarthest"
+        ) {
+            const dueDateDirection =
+                sort === "dueDateNearest" ? 1 : -1;
+
+            tasks = await Task.aggregate([
+                {
+                    $match: aggregateFilter
+                },
+                {
+                    $addFields: {
+                        dueDateMissing: {
+                            $cond: [
+                                {
+                                    $eq: [
+                                        { $ifNull: ["$dueDate", null] },
+                                        null
+                                    ]
+                                },
+                                1,
+                                0
+                            ]
+                        }
+                    }
+                },
+                {
+                    $sort: {
+                        dueDateMissing: 1,
+                        dueDate: dueDateDirection,
+                        createdAt: -1
+                    }
+                },
+                {
+                    $skip: skip
+                },
+                {
+                    $limit: limit
+                },
+                {
+                    $project: {
+                        dueDateMissing: 0
+                    }
+                }
+            ]);
+        }
+
+        // ------------------------------
+        // OTHER SORTING OPTIONS
+        // ------------------------------
+
+        else {
             tasks = await Task.find(filter)
                 .sort(sortOptions[sort])
-                .skip((page - 1) * limit)
+                .skip(skip)
                 .limit(limit);
         }
 

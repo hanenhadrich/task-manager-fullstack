@@ -172,6 +172,26 @@ body {
     text-align: center;
 }
 
+/* FORGOT PASSWORD LINK */
+.forgot-password-link {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: -10px;
+    margin-bottom: 20px;
+}
+
+.forgot-password-link a {
+    color: #6254e7;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.forgot-password-link a:hover {
+    text-decoration: underline;
+}
+
+/* RESPONSIVE */
 @media (max-width: 480px) {
     .auth-card {
         padding: 30px 22px;

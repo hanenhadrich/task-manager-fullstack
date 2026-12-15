@@ -40,20 +40,39 @@
             <!-- USER PROFILE AND LOGOUT -->
             <div class="sidebar-bottom">
 
-                <div class="profile-info">
-                    <div class="profile-avatar" id="profileAvatar">U</div>
-
-                    <div>
-                        <strong id="profileName">My Workspace</strong>
-                        <small>Personal account</small>
+                <button
+                    type="button"
+                    class="profile-menu-toggle"
+                    id="profileMenuToggle"
+                    aria-expanded="false"
+                    aria-controls="profileDropdown"
+                >
+                    <div class="profile-info">
+                        <div class="profile-avatar" id="profileAvatar">U</div>
+                        <div>
+                            <strong id="profileName">My Workspace</strong>
+                            <small>Personal account</small>
+                        </div>
                     </div>
-                </div>
 
-                <button type="button" id="logoutBtn" class="logout-btn">
-                    <span>↪</span>
-                    Logout
+                    <span class="profile-menu-chevron">⌄</span>
                 </button>
 
+                <div class="profile-dropdown" id="profileDropdown">
+
+                    <a href="./profile.html">
+                        <span class="menu-icon">👤</span>
+                        Mon profil
+                    </a>
+
+                    <div class="profile-dropdown-divider"></div>
+
+                    <button type="button" id="profileMenuLogout">
+                        <span class="menu-icon">↪</span>
+                        Déconnexion
+                    </button>
+
+                </div>
             </div>
 
         </aside>
@@ -69,9 +88,60 @@
                     <h1 id="todayLabel">Dashboard</h1>
                 </div>
 
-                <button class="primary-btn" id="createTaskBtn">
+                <!-- <button class="primary-btn" id="createTaskBtn">
                     <span>＋</span> Add Task
-                </button>
+                </button> -->
+                <div class="topbar-actions">
+
+                    <!-- NOTIFICATION CENTER -->
+                    <div class="notification-wrapper">
+
+                        <button
+                            type="button"
+                            id="notificationBell"
+                            class="notification-bell"
+                            aria-label="Open notifications"
+                            aria-expanded="false"
+                        >
+                            <span class="bell-icon">🔔</span>
+                            <span id="notificationBadge" class="notification-badge">0</span>
+                        </button>
+
+                        <!-- NOTIFICATION DROPDOWN -->
+                        <div id="notificationPanel" class="notification-panel">
+
+                            <div class="notification-header">
+                                <div>
+                                    <h3>Notifications</h3>
+                                    <p id="notificationCount">No new notifications</p>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    id="markAllRead"
+                                    class="mark-all-read"
+                                >
+                                    Mark all read
+                                </button>
+                            </div>
+
+                            <div id="notificationList" class="notification-list">
+                                <div class="notification-empty">
+                                    <span>✓</span>
+                                    <p>You're all caught up!</p>
+                                </div>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <!-- ADD TASK -->
+                    <button class="primary-btn" id="createTaskBtn">
+                        <span>＋</span> Add Task
+                    </button>
+
+                </div>
 
             </header>
 
@@ -169,7 +239,7 @@
                         <option value="Personal">Personal</option>
                         <option value="Study">Study</option>
                         <option value="Other">Other</option>
-                    </select>
+                    </select>                
 
                 </div>
 

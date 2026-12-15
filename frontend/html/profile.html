@@ -1,0 +1,197 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Mon profil - TaskFlow</title>
+
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/profile.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+    <main class="profile-main">
+
+        <div class="profile-wrapper">
+
+            <!-- PAGE HEADER -->
+
+            <header class="profile-topbar">
+
+                <div class="profile-heading">
+                    <div class="profile-breadcrumb">
+                        TaskFlow / <span>Mon profil</span>
+                    </div>
+
+                    <h1>Paramètres du profil</h1>
+
+                    <p>Gérez vos informations personnelles et votre compte.</p>
+                </div>
+
+                <a href="./index.html" class="back-button">
+                    <span>←</span>
+                    Retour au tableau de bord
+                </a>
+
+            </header>
+
+            <!-- PROFILE CARD -->
+
+            <section class="profile-card">
+
+                <!-- LEFT PROFILE PANEL -->
+
+                <aside class="profile-sidebar">
+
+                    <div class="avatar-container">
+
+                        <div class="profile-avatar-large" id="profileAvatar">
+                            U
+                        </div>
+
+                        <span class="avatar-status"></span>
+
+                    </div>
+
+                    <h2 id="profileDisplayName">Mon compte</h2>
+
+                    <p>Bienvenue sur votre espace personnel.</p>
+
+                    <div class="account-badge">
+                        <span></span>
+                        COMPTE ACTIF
+                    </div>
+
+                    <div class="sidebar-decoration">
+                        Votre espace personnel TaskFlow
+                    </div>
+
+                </aside>
+
+                <!-- RIGHT PROFILE FORM -->
+
+                <div class="profile-content">
+
+                    <div class="content-header">
+                        <h2>Informations personnelles</h2>
+
+                        <p>
+                            Modifiez les informations associées à votre compte.
+                            Vos modifications seront enregistrées dans votre profil.
+                        </p>
+                    </div>
+
+                    <div class="form-section-title">
+                        <span class="section-icon">♙</span>
+                        Informations du compte
+                    </div>
+
+                    <form id="profileForm">
+
+                        <div class="profile-form-group">
+
+                            <label for="profileName">Nom complet</label>
+
+                            <div class="input-wrapper">
+                                <span class="input-icon">♙</span>
+
+                                <input
+                                    type="text"
+                                    id="profileName"
+                                    placeholder="Votre nom complet"
+                                    required
+                                    minlength="2"
+                                    maxlength="50"
+                                    autocomplete="name"
+                                >
+                            </div>
+
+                            <small class="profile-hint">
+                                Votre nom sera affiché dans votre tableau de bord.
+                            </small>
+
+                        </div>
+
+                        <div class="profile-form-group">
+
+                            <label for="profileEmail">Adresse e-mail</label>
+
+                            <div class="input-wrapper">
+                                <span class="input-icon">✉</span>
+
+                                <input
+                                    type="email"
+                                    id="profileEmail"
+                                    placeholder="exemple@email.com"
+                                    required
+                                    autocomplete="email"
+                                >
+                            </div>
+
+                            <small class="profile-hint">
+                                Utilisez une adresse e-mail valide.
+                            </small>
+
+                        </div>
+
+                        <div class="profile-actions">
+
+                            <button
+                                type="submit"
+                                class="profile-save-btn"
+                                id="saveProfileBtn"
+                            >
+                                Enregistrer les modifications
+                            </button>
+
+                            <button
+                                type="button"
+                                class="profile-back-btn"
+                                onclick="window.location.href='./index.html'"
+                            >
+                                Annuler
+                            </button>
+
+                        </div>
+
+                        <div
+                            id="profileMessage"
+                            class="profile-message"
+                            role="status"
+                            aria-live="polite"
+                        ></div>
+
+                    </form>
+
+                </div>
+
+            </section>
+
+        </div>
+
+    </main>
+
+    <script>
+        // Synchroniser le nom affiché dans la carte de profil
+        const profileNameInput = document.getElementById("profileName");
+        const profileDisplayName = document.getElementById("profileDisplayName");
+
+        if (profileNameInput && profileDisplayName) {
+            profileNameInput.addEventListener("input", () => {
+                profileDisplayName.textContent =
+                    profileNameInput.value.trim() || "Mon compte";
+            });
+        }
+    </script>
+
+    <script src="../js/profile.js"></script>
+
+</body>
+</html>
