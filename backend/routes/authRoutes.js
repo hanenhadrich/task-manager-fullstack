@@ -243,10 +243,16 @@ router.post("/forgot-password", async (req, res, next) => {
             throw new Error("FRONTEND_URL is not configured");
         }
 
+        const safeFrontendUrl = frontendUrl.replace(/\/+$/, "");
         const resetUrl =
-            `${frontendUrl}/html/reset-password.html?token=${resetToken}`;
+            `${safeFrontendUrl}/html/reset-password.html?token=${resetToken}`;
 
         const transporter = createEmailTransporter();
+
+        const safeName = String(user.name).replace(/[&<>"']/g, character => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;",
+            '"': "&quot;", "'": "&#39;"
+        }[character]));
 
         await transporter.sendMail({
             from: process.env.EMAIL_FROM,
@@ -257,7 +263,7 @@ router.post("/forgot-password", async (req, res, next) => {
                 <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 30px; color: #333;">
                     <h2 style="color: #6254e7;">Reset Your Password</h2>
 
-                    <p>Hello ${user.name},</p>
+                    <p>Hello ${safeName},</p>
 
                     <p>We received a request to reset your TaskFlow password.</p>
 

@@ -44,4 +44,8 @@ const taskSchema = new mongoose.Schema({
     }
 });
 
+// Common query patterns: per-user task lists and calendar lookups.
+taskSchema.index({ user: 1, createdAt: -1 });
+taskSchema.index({ user: 1, dueDate: 1 });
+
 module.exports = mongoose.model("Task", taskSchema);

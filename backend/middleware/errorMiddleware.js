@@ -5,19 +5,34 @@ const notFound = (req, res, next) => {
 };
 
 const errorHandler = (err, req, res, next) => {
-    const statusCode = err.statusCode || res.statusCode || 500;
-    const isProduction = process.env.NODE_ENV === "production";
-    const message = statusCode >= 500 && isProduction
-        ? "An unexpected server error occurred."
-        : (err.message || "Internal Server Error");
+    if (res.headersSent) return next(err);
 
+    let statusCode = err.statusCode || err.status || res.statusCode || 500;
+    let message = err.message || "Internal Server Error";
+
+    if (err.name === "ValidationError") {
+        statusCode = 400;
+        message = Object.values(err.errors).map(item => item.message).join(". ");
+    } else if (err.name === "CastError") {
+        statusCode = 400;
+        message = "Invalid resource identifier.";
+    } else if (err.code === 11000) {
+        statusCode = 409;
+        message = "A record with this information already exists.";
+    }
+
+    const isProduction = process.env.NODE_ENV === "production";
     if (statusCode >= 500) {
         console.error(err);
+        if (isProduction) message = "An unexpected server error occurred.";
     }
 
     res.status(statusCode).json({
         success: false,
-        message
+        message,
+        ...(process.env.NODE_ENV !== "production" && statusCode >= 500
+            ? { stack: err.stack }
+            : {})
     });
 };
 
