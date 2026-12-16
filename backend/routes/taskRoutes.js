@@ -172,29 +172,17 @@ router.get("/calendar", async (req, res, next) => {
     try {
         const { month } = req.query;
 
-        if (!month || !/^\d{4}-\d{2}$/.test(month)) {
+        if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide a valid month (YYYY-MM)"
+                message: "Invalid month. Expected format: YYYY-MM"
             });
         }
 
         const [year, monthNumber] = month.split("-").map(Number);
 
-        if (monthNumber < 1 || monthNumber > 12) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid month"
-            });
-        }
-
-        const startDate = new Date(
-            Date.UTC(year, monthNumber - 1, 1)
-        );
-
-        const endDate = new Date(
-            Date.UTC(year, monthNumber, 1)
-        );
+        const startDate = new Date(Date.UTC(year, monthNumber - 1, 1));
+        const endDate = new Date(Date.UTC(year, monthNumber, 1));
 
         const tasks = await Task.find({
             user: req.userId,
@@ -207,12 +195,13 @@ router.get("/calendar", async (req, res, next) => {
             createdAt: -1
         });
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             month,
             totalTasks: tasks.length,
             tasks
         });
+
     } catch (error) {
         next(error);
     }

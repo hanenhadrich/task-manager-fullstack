@@ -986,15 +986,30 @@ function setupPriorityTaskActions() {
 // STATISTICS
 // ------------------------------
 
+
 async function loadStatistics() {
     try {
-        const data = await apiRequest(`${API_URL}?page=1&limit=100`);
+        // Get the first page to know how many pages exist
+        const firstPage = await apiRequest(
+            `${API_URL}?page=1&limit=100`
+        );
 
-        const tasks = data.tasks || [];
-        const total = data.totalTasks ?? tasks.length;
+        let allTasks = [...(firstPage.tasks || [])];
+        const pages = firstPage.totalPages || 1;
 
-        const completed = tasks.filter(task => task.completed).length;
-        const pending = Math.max(0, total - completed);
+        // Load the remaining pages
+        for (let page = 2; page <= pages; page++) {
+            const data = await apiRequest(
+                `${API_URL}?page=${page}&limit=100`
+            );
+
+            allTasks.push(...(data.tasks || []));
+        }
+
+        // Calculate statistics using ALL tasks
+        const total = firstPage.totalTasks ?? allTasks.length;
+        const completed = allTasks.filter(task => task.completed).length;
+        const pending = total - completed;
 
         const rate = total > 0
             ? Math.round((completed / total) * 100)
@@ -1005,12 +1020,17 @@ async function loadStatistics() {
         $("pendingTasks").textContent = pending;
         $("completionRate").textContent = `${rate}%`;
 
-        renderDashboardProgress(tasks, total);
-        renderPriorityTasks(tasks);
+        // Update progress section
+        renderDashboardProgress(allTasks, total);
+
+        // Keep priority tasks synchronized
+        renderPriorityTasks(allTasks);
+
     } catch (error) {
         console.error("Statistics error:", error);
     }
 }
+
 
 // ------------------------------
 // SORT CONTROL
@@ -1492,15 +1512,25 @@ $("nextBtn").addEventListener("click", () => {
 // ------------------------------
 
 async function loadCalendar() {
+    const calendarMonth = $("calendarMonth");
+    const calendarMessage = $("calendarMessage");
+    const calendarGrid = $("calendarGrid");
+
+    if (!calendarMonth || !calendarMessage || !calendarGrid) {
+        console.error("Calendar HTML elements are missing.");
+        return;
+    }
+
     const year = calendarDate.getFullYear();
     const month = String(calendarDate.getMonth() + 1).padStart(2, "0");
     const monthString = `${year}-${month}`;
 
-    $("calendarMonth").textContent =
-        calendarDate.toLocaleDateString("en-US", {
-            month: "long",
-            year: "numeric"
-        });
+    calendarMonth.textContent = calendarDate.toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric"
+    });
+
+    calendarMessage.textContent = "Loading calendar...";
 
     try {
         const data = await apiRequest(
@@ -1509,9 +1539,15 @@ async function loadCalendar() {
 
         calendarTasks = data.tasks || [];
         renderCalendar();
+
     } catch (error) {
         console.error("Calendar error:", error);
-        $("calendarMessage").textContent = "Unable to load calendar tasks.";
+
+        calendarTasks = [];
+        calendarGrid.querySelectorAll(".calendar-day").forEach(day => day.remove());
+
+        calendarMessage.textContent =
+            `Unable to load calendar: ${error.message}`;
     }
 }
 
