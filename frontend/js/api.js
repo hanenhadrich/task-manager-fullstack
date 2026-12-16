@@ -1,5 +1,5 @@
 
-const AUTH_API_URL = "http://localhost:5000/api/auth";
+const AUTH_API_URL = `${window.TASKFLOW_API_URL}/api/auth`;
 const AUTH_TOKEN_KEY = "taskflowToken";
 
 async function authRequest(endpoint, options = {}) {

@@ -1,5 +1,5 @@
 
-const PROFILE_API_URL = "http://localhost:5000/api/auth/me";
+const PROFILE_API_URL = `${window.TASKFLOW_API_URL}/api/auth/me`;
 const PROFILE_TOKEN_KEY = "taskflowToken";
 
 const profileForm = document.getElementById("profileForm");

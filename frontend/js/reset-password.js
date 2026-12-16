@@ -6,7 +6,7 @@ const resetButton = document.getElementById("resetButton");
 const resetMessage = document.getElementById("resetMessage");
 
 // Backend API
-const API_URL = "http://localhost:5000/api/auth";
+const API_URL = `${window.TASKFLOW_API_URL}/api/auth`;
 
 // Get token from URL
 const urlParams = new URLSearchParams(window.location.search);

@@ -1,5 +1,5 @@
 
-const FORGOT_API_URL = "http://localhost:5000/api/auth/forgot-password";
+const FORGOT_API_URL = `${window.TASKFLOW_API_URL}/api/auth/forgot-password`;
 
 const forgotPasswordForm = document.getElementById("forgotPasswordForm");
 const emailInput = document.getElementById("email");

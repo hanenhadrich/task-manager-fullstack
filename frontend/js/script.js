@@ -1,5 +1,5 @@
 
-const API_URL = "http://localhost:5000/api/tasks";
+const API_URL = `${window.TASKFLOW_API_URL}/api/tasks`;
 const TOKEN_KEY = "taskflowToken";
 const PAGE_LIMIT = 5;
 

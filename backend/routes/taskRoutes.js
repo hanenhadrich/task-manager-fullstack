@@ -25,6 +25,8 @@ const allowedFields = [
 const priorities = ["Low", "Medium", "High"];
 const categories = ["Work", "Personal", "Study", "Other"];
 
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const validateTaskInput = (body, isUpdate = false) => {
     const errors = [];
     const updates = {};
@@ -240,7 +242,7 @@ router.get("/", async (req, res, next) => {
         // Search by title
         if (search && search.trim()) {
             filter.title = {
-                $regex: search.trim(),
+                $regex: escapeRegex(search.trim()),
                 $options: "i"
             };
         }
