@@ -290,7 +290,13 @@ router.post("/forgot-password", async (req, res, next) => {
             message: successMessage
         });
 
-    } catch (error) {
+       } catch (error) {
+        console.error("FORGOT PASSWORD ERROR:", {
+            message: error.message,
+            code: error.code,
+            command: error.command
+        });
+
         next(error);
     }
 });
