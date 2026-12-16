@@ -5,7 +5,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TaskFlow | Task Manager</title>
+    <meta name="theme-color" content="#6254e7">
+    <meta name="description" content="TaskFlow helps you organize tasks, manage priorities and track your productivity.">
+    <title>TaskFlow | Smart Task Management</title>
     <link rel="stylesheet" href="../css/style.css">
 </head>
 
@@ -30,6 +32,10 @@
 
                 <a class="nav-link" href="#tasks">
                     <span>☑</span> My Tasks
+                </a>
+
+                <a class="nav-link" href="#priorityTasks">
+                    <span>⚑</span> Priority Tasks
                 </a>
 
                 <a class="nav-link" href="#calendar">
@@ -88,9 +94,6 @@
                     <h1 id="todayLabel">Dashboard</h1>
                 </div>
 
-                <!-- <button class="primary-btn" id="createTaskBtn">
-                    <span>＋</span> Add Task
-                </button> -->
                 <div class="topbar-actions">
 
                     <!-- NOTIFICATION CENTER -->
@@ -104,10 +107,9 @@
                             aria-expanded="false"
                         >
                             <span class="bell-icon">🔔</span>
-                            <span id="notificationBadge" class="notification-badge">0</span>
+                            <span id="notificationBadge" class="notification-badge hidden">0</span>
                         </button>
 
-                        <!-- NOTIFICATION DROPDOWN -->
                         <div id="notificationPanel" class="notification-panel">
 
                             <div class="notification-header">
@@ -148,8 +150,8 @@
             <!-- WELCOME -->
             <section class="welcome-section" id="dashboard">
 
-                <div>
-                    <p class="eyebrow light">TASK OVERVIEW</p>
+                <div class="welcome-content">
+                    <p class="eyebrow light">YOUR PRODUCTIVITY SPACE</p>
 
                     <h2 id="greetingTitle">
                         Welcome to TaskFlow!
@@ -158,6 +160,10 @@
                     <p id="greetingMessage">
                         Organize your work and keep track of your progress.
                     </p>
+
+                    <a href="#tasks" class="welcome-link">
+                        View my tasks <span>→</span>
+                    </a>
                 </div>
 
                 <div class="welcome-decoration">✓</div>
@@ -168,32 +174,105 @@
             <section class="stats-grid">
 
                 <article class="stat-card">
-                    <div class="stat-icon purple">▦</div>
+                    <div class="stat-card-top">
+                        <div class="stat-icon purple">▦</div>
+                        <span class="stat-label">ALL TASKS</span>
+                    </div>
                     <p>Total tasks</p>
                     <h2 id="totalTasks">0</h2>
                     <small>Tasks in your workspace</small>
                 </article>
 
                 <article class="stat-card">
-                    <div class="stat-icon green">✓</div>
+                    <div class="stat-card-top">
+                        <div class="stat-icon green">✓</div>
+                        <span class="stat-label">COMPLETED</span>
+                    </div>
                     <p>Completed</p>
                     <h2 id="completedTasks">0</h2>
                     <small>Successfully completed</small>
                 </article>
 
                 <article class="stat-card">
-                    <div class="stat-icon orange">◷</div>
+                    <div class="stat-card-top">
+                        <div class="stat-icon orange">◷</div>
+                        <span class="stat-label">PENDING</span>
+                    </div>
                     <p>Pending</p>
                     <h2 id="pendingTasks">0</h2>
                     <small>Waiting to be done</small>
                 </article>
 
                 <article class="stat-card">
-                    <div class="stat-icon blue">↗</div>
+                    <div class="stat-card-top">
+                        <div class="stat-icon blue">↗</div>
+                        <span class="stat-label">PROGRESS</span>
+                    </div>
                     <p>Completion rate</p>
                     <h2 id="completionRate">0%</h2>
                     <small>Your overall progress</small>
                 </article>
+
+            </section>
+
+            <!-- PRODUCTIVITY PROGRESS -->
+            <section class="progress-section">
+
+                <div class="progress-heading">
+                    <div>
+                        <p class="eyebrow">YOUR PERFORMANCE</p>
+                        <h2>Productivity overview</h2>
+                        <p>Track your progress and stay focused on your goals.</p>
+                    </div>
+
+                    <div class="progress-percentage" id="progressPercentage">
+                        0%
+                    </div>
+                </div>
+
+                <div
+                    class="progress-track"
+                    role="progressbar"
+                    aria-label="Task completion progress"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow="0"
+                    id="progressBar"
+                >
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+
+                <div class="progress-footer">
+                    <span id="progressCompleted">0 tasks completed</span>
+                    <span id="progressRemaining">0 tasks remaining</span>
+                </div>
+
+            </section>
+
+            <!-- PRIORITY TASKS -->
+            <section class="priority-section" id="priorityTasks">
+
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">FOCUS ON WHAT MATTERS</p>
+                        <h2>Priority tasks</h2>
+                        <p class="section-description">
+                            Your high-priority tasks that need attention.
+                        </p>
+                    </div>
+
+                    <a href="#tasks" class="text-link">
+                        View all tasks →
+                    </a>
+                </div>
+
+                <div id="priorityTaskContainer" class="priority-task-grid">
+                    <div class="priority-empty">
+                        <span>✓</span>
+                        <strong>No priority tasks yet</strong>
+                        <p>High-priority tasks will appear here.</p>
+                    </div>
+                </div>
 
             </section>
 
@@ -204,6 +283,9 @@
                     <div>
                         <p class="eyebrow">TASK MANAGEMENT</p>
                         <h2>My Tasks</h2>
+                        <p class="section-description">
+                            Manage, organize and track all your tasks.
+                        </p>
                     </div>
                 </div>
 
@@ -220,26 +302,26 @@
                         >
                     </div>
 
-                    <select id="statusFilter">
+                    <select id="statusFilter" aria-label="Filter by status">
                         <option value="all">All statuses</option>
                         <option value="pending">Pending</option>
                         <option value="completed">Completed</option>
                     </select>
 
-                    <select id="priorityFilter">
+                    <select id="priorityFilter" aria-label="Filter by priority">
                         <option value="all">All priorities</option>
                         <option value="High">High priority</option>
                         <option value="Medium">Medium priority</option>
                         <option value="Low">Low priority</option>
                     </select>
 
-                    <select id="categoryFilter">
+                    <select id="categoryFilter" aria-label="Filter by category">
                         <option value="all">All categories</option>
                         <option value="Work">Work</option>
                         <option value="Personal">Personal</option>
                         <option value="Study">Study</option>
                         <option value="Other">Other</option>
-                    </select>                
+                    </select>
 
                 </div>
 
@@ -273,6 +355,9 @@
                     <div>
                         <p class="eyebrow">PLAN AHEAD</p>
                         <h2>Task Calendar</h2>
+                        <p class="section-description">
+                            See your scheduled tasks at a glance.
+                        </p>
                     </div>
 
                     <div class="calendar-controls">
@@ -317,7 +402,7 @@
 
             <!-- FOOTER -->
             <footer class="footer">
-                TaskFlow · Organize your day, one task at a time.
+                <span>TaskFlow</span> · Organize your day, one task at a time.
             </footer>
 
         </main>

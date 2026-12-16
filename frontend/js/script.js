@@ -1,3 +1,4 @@
+
 const API_URL = "http://localhost:5000/api/tasks";
 const TOKEN_KEY = "taskflowToken";
 const PAGE_LIMIT = 5;
@@ -15,24 +16,8 @@ let sortSelect;
 let currentSort = "newest";
 
 // ------------------------------
-// NOTIFICATION CENTER
+// DOM ELEMENTS
 // ------------------------------
-
-let notificationTasks = [];
-let notifications = [];
-
-function getCurrentNotificationUserId() {
-    try {
-        const user = JSON.parse(localStorage.getItem("taskflowUser") || "{}");
-        return user._id || user.id || user.userId || "guest";
-    } catch (error) {
-        console.error("Error reading current user:", error);
-        return "guest";
-    }
-}
-
-const NOTIFICATION_STORAGE_KEY =
-    `taskflowNotifications_${getCurrentNotificationUserId()}`;
 
 const $ = (id) => document.getElementById(id);
 
@@ -57,10 +42,7 @@ const categoryFilter = $("categoryFilter");
 // ------------------------------
 
 function redirectToLogin() {
-    if (window.location.pathname.endsWith("/login.html")) {
-        return;
-    }
-
+    if (window.location.pathname.endsWith("/login.html")) return;
     window.location.href = "./login.html";
 }
 
@@ -69,78 +51,251 @@ function getAuthToken() {
 }
 
 // ------------------------------
-// SORT CONTROL
+// NOTIFICATION CENTER
 // ------------------------------
 
-function createSortControl() {
-    const wrapper = document.createElement("div");
-    wrapper.id = "sortWrapper";
+let notificationTasks = [];
+let notifications = [];
 
-    Object.assign(wrapper.style, {
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "flex-end",
-        gap: "10px",
-        margin: "0 0 18px",
-        flexWrap: "wrap"
+function getCurrentNotificationUserId() {
+    try {
+        const user = JSON.parse(localStorage.getItem("taskflowUser") || "{}");
+        return user._id || user.id || user.userId || "guest";
+    } catch (error) {
+        console.error("Error reading current user:", error);
+        return "guest";
+    }
+}
+
+const NOTIFICATION_STORAGE_KEY =
+    `taskflowNotifications_${getCurrentNotificationUserId()}`;
+
+function getSavedNotifications() {
+    try {
+        const saved = localStorage.getItem(NOTIFICATION_STORAGE_KEY);
+        return saved ? JSON.parse(saved) : [];
+    } catch (error) {
+        console.error("Unable to read notifications:", error);
+        return [];
+    }
+}
+
+function saveNotifications() {
+    localStorage.setItem(
+        NOTIFICATION_STORAGE_KEY,
+        JSON.stringify(notifications)
+    );
+}
+
+function getNotificationDate(dateValue) {
+    if (!dateValue) return null;
+
+    const value = String(dateValue);
+    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
+    if (match) {
+        const [, year, month, day] = match;
+        return new Date(Number(year), Number(month) - 1, Number(day));
+    }
+
+    const date = new Date(dateValue);
+
+    if (Number.isNaN(date.getTime())) return null;
+
+    return new Date(
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate()
+    );
+}
+
+function generateNotifications(tasks) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const generated = [];
+
+    tasks.forEach((task) => {
+        if (task.completed) return;
+
+        const dueDate = getNotificationDate(task.dueDate);
+        if (!dueDate) return;
+
+        const difference = Math.round(
+            (dueDate - today) / (1000 * 60 * 60 * 24)
+        );
+
+        if (difference < 0) {
+            generated.push({
+                id: `overdue-${task._id}`,
+                taskId: task._id,
+                type: "danger",
+                icon: "!",
+                title: "Overdue task",
+                message: `"${task.title}" is overdue.`,
+                date: task.dueDate
+            });
+        } else if (difference <= 3) {
+            generated.push({
+                id: `upcoming-${task._id}`,
+                taskId: task._id,
+                type: "warning",
+                icon: "◷",
+                title: "Upcoming deadline",
+                message: `"${task.title}" is due ${
+                    difference === 0
+                        ? "today"
+                        : difference === 1
+                            ? "tomorrow"
+                            : `in ${difference} days`
+                }.`,
+                date: task.dueDate
+            });
+        }
     });
 
-    const label = document.createElement("label");
-    label.textContent = "Sort by:";
-    label.htmlFor = "sortSelect";
+    const previous = getSavedNotifications();
 
-    Object.assign(label.style, {
-        fontSize: "13px",
-        fontWeight: "600",
-        color: "#646980"
+    notifications = generated.map((notification) => {
+        const oldNotification = previous.find(
+            (item) => item.id === notification.id
+        );
+
+        return {
+            ...notification,
+            read: oldNotification ? oldNotification.read : false
+        };
     });
 
-    sortSelect = document.createElement("select");
-    sortSelect.id = "sortSelect";
+    saveNotifications();
+    renderNotifications();
+}
 
-    const options = [
-        { value: "newest", text: "Newest first" },
-        { value: "oldest", text: "Oldest first" },
-        { value: "dueDateNearest", text: "Due date: Nearest first" },
-        { value: "dueDateFarthest", text: "Due date: Farthest first" },
-        { value: "dueDate", text: "Due date" },
-        { value: "priority", text: "Priority" },
-        { value: "alphabetical", text: "Alphabetical (A-Z)" }
-    ];
+function formatNotificationDate(dateValue) {
+    if (!dateValue) return "No deadline";
+    return formatDate(dateValue);
+}
 
-    options.forEach((option) => {
-        const element = document.createElement("option");
-        element.value = option.value;
-        element.textContent = option.text;
-        sortSelect.appendChild(element);
+function renderNotifications() {
+    const list = $("notificationList");
+    const badge = $("notificationBadge");
+    const count = $("notificationCount");
+
+    if (!list || !badge || !count) return;
+
+    const unreadCount = notifications.filter(
+        (notification) => !notification.read
+    ).length;
+
+    badge.textContent = unreadCount > 99 ? "99+" : unreadCount;
+    badge.classList.toggle("hidden", unreadCount === 0);
+
+    count.textContent = unreadCount === 0
+        ? "No new notifications"
+        : `${unreadCount} unread notification(s)`;
+
+    if (!notifications.length) {
+        list.innerHTML = `
+            <div class="notification-empty">
+                <span>✓</span>
+                <p>You're all caught up!</p>
+            </div>
+        `;
+        return;
+    }
+
+    list.innerHTML = notifications.map((notification) => `
+        <article
+            class="notification-item ${notification.read ? "" : "unread"}"
+            data-notification-id="${escapeHTML(notification.id)}"
+            data-task-id="${escapeHTML(notification.taskId)}"
+        >
+            <div class="notification-icon ${notification.type}">
+                ${escapeHTML(notification.icon)}
+            </div>
+
+            <div class="notification-content">
+                <h4>${escapeHTML(notification.title)}</h4>
+                <p>${escapeHTML(notification.message)}</p>
+                <span class="notification-time">
+                    ${escapeHTML(formatNotificationDate(notification.date))}
+                </span>
+            </div>
+
+            ${notification.read ? "" : '<span class="notification-dot"></span>'}
+        </article>
+    `).join("");
+}
+
+function markNotificationAsRead(id) {
+    const notification = notifications.find(item => item.id === id);
+    if (!notification) return;
+
+    notification.read = true;
+    saveNotifications();
+    renderNotifications();
+}
+
+function markAllNotificationsAsRead() {
+    notifications.forEach(notification => {
+        notification.read = true;
     });
 
-    Object.assign(sortSelect.style, {
-        padding: "10px 14px",
-        border: "1px solid #e4e6ed",
-        borderRadius: "8px",
-        background: "#fff",
-        color: "#33384d",
-        fontSize: "13px",
-        fontWeight: "600",
-        cursor: "pointer",
-        minWidth: "210px"
+    saveNotifications();
+    renderNotifications();
+}
+
+async function refreshNotificationTasks() {
+    try {
+        const data = await apiRequest(`${API_URL}?page=1&limit=100`);
+        notificationTasks = data.tasks || [];
+        generateNotifications(notificationTasks);
+    } catch (error) {
+        console.error("Notification refresh error:", error);
+    }
+}
+
+function setupNotificationCenter() {
+    const bell = $("notificationBell");
+    const panel = $("notificationPanel");
+    const markAllButton = $("markAllRead");
+    const list = $("notificationList");
+
+    if (!bell || !panel || !markAllButton || !list) return;
+
+    bell.addEventListener("click", (event) => {
+        event.stopPropagation();
+
+        const isOpen = panel.classList.toggle("show");
+        bell.setAttribute("aria-expanded", String(isOpen));
     });
 
-    sortSelect.value = currentSort;
-
-    sortSelect.addEventListener("change", () => {
-        currentSort = sortSelect.value;
-        currentPage = 1;
-        getTasks();
+    document.addEventListener("click", (event) => {
+        if (!panel.contains(event.target) && !bell.contains(event.target)) {
+            panel.classList.remove("show");
+            bell.setAttribute("aria-expanded", "false");
+        }
     });
 
-    wrapper.append(label, sortSelect);
-    taskContainer.parentNode.insertBefore(wrapper, taskContainer);
+    markAllButton.addEventListener("click", markAllNotificationsAsRead);
+
+    list.addEventListener("click", async (event) => {
+        const item = event.target.closest(".notification-item");
+        if (!item) return;
+
+        markNotificationAsRead(item.dataset.notificationId);
+
+        panel.classList.remove("show");
+        bell.setAttribute("aria-expanded", "false");
+
+        if (item.dataset.taskId) {
+            await openEditModal(item.dataset.taskId);
+        }
+    });
 }
 
 // ------------------------------
-// MODERN TOAST NOTIFICATIONS
+// TOAST NOTIFICATIONS
 // ------------------------------
 
 function createNotificationContainer() {
@@ -163,9 +318,7 @@ function createNotificationContainer() {
 }
 
 function showToast(message, type = "success") {
-    if (!toastContainer) {
-        createNotificationContainer();
-    }
+    if (!toastContainer) createNotificationContainer();
 
     const configurations = {
         success: {
@@ -229,11 +382,7 @@ function showToast(message, type = "success") {
     });
 
     const content = document.createElement("div");
-
-    Object.assign(content.style, {
-        flex: "1",
-        minWidth: "0"
-    });
+    Object.assign(content.style, { flex: "1", minWidth: "0" });
 
     const title = document.createElement("strong");
     title.textContent = config.title;
@@ -273,9 +422,7 @@ function showToast(message, type = "success") {
         padding: "0 2px"
     });
 
-    closeButton.addEventListener("click", () => {
-        removeToast(toast);
-    });
+    closeButton.addEventListener("click", () => removeToast(toast));
 
     const progress = document.createElement("div");
 
@@ -300,9 +447,7 @@ function showToast(message, type = "success") {
         progress.style.transform = "scaleX(0)";
     });
 
-    let timeout = setTimeout(() => {
-        removeToast(toast);
-    }, 4000);
+    let timeout = setTimeout(() => removeToast(toast), 4000);
 
     toast.addEventListener("mouseenter", () => {
         clearTimeout(timeout);
@@ -312,307 +457,26 @@ function showToast(message, type = "success") {
     toast.addEventListener("mouseleave", () => {
         progress.style.transition = "transform 2s linear";
         progress.style.transform = "scaleX(0)";
-
-        timeout = setTimeout(() => {
-            removeToast(toast);
-        }, 2000);
+        timeout = setTimeout(() => removeToast(toast), 2000);
     });
 }
 
 function removeToast(toast) {
-    if (!toast || !toast.parentNode || toast.dataset.removing) {
-        return;
-    }
+    if (!toast || !toast.parentNode || toast.dataset.removing) return;
 
     toast.dataset.removing = "true";
     toast.style.opacity = "0";
     toast.style.transform = "translateX(35px)";
 
-    setTimeout(() => {
-        toast.remove();
-    }, 300);
+    setTimeout(() => toast.remove(), 300);
 }
 
 // ------------------------------
-// NOTIFICATION CENTER - TASKFLOW
-// ------------------------------
-
-function getSavedNotifications() {
-    try {
-        const saved = localStorage.getItem(NOTIFICATION_STORAGE_KEY);
-        return saved ? JSON.parse(saved) : [];
-    } catch (error) {
-        console.error("Unable to read notifications:", error);
-        return [];
-    }
-}
-
-function saveNotifications() {
-    localStorage.setItem(
-        NOTIFICATION_STORAGE_KEY,
-        JSON.stringify(notifications)
-    );
-}
-
-// Correct date handling
-function getNotificationDate(dateValue) {
-    if (!dateValue) return null;
-
-    const value = String(dateValue);
-
-    const dateOnlyMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-
-    if (dateOnlyMatch) {
-        const [, year, month, day] = dateOnlyMatch;
-
-        return new Date(
-            Number(year),
-            Number(month) - 1,
-            Number(day)
-        );
-    }
-
-    const date = new Date(dateValue);
-
-    if (Number.isNaN(date.getTime())) return null;
-
-    return new Date(
-        date.getFullYear(),
-        date.getMonth(),
-        date.getDate()
-    );
-}
-
-function generateNotifications(tasks) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const generated = [];
-
-    tasks.forEach((task) => {
-        if (task.completed) return;
-
-        const dueDate = getNotificationDate(task.dueDate);
-
-        if (dueDate) {
-            const difference = Math.round(
-                (dueDate - today) / (1000 * 60 * 60 * 24)
-            );
-
-            if (difference < 0) {
-                generated.push({
-                    id: `overdue-${task._id}`,
-                    taskId: task._id,
-                    type: "danger",
-                    icon: "!",
-                    title: "Overdue task",
-                    message: `"${task.title}" is overdue.`,
-                    date: task.dueDate
-                });
-            } else if (difference <= 3) {
-                generated.push({
-                    id: `upcoming-${task._id}`,
-                    taskId: task._id,
-                    type: "warning",
-                    icon: "◷",
-                    title: "Upcoming deadline",
-                    message: `"${task.title}" is due ${
-                        difference === 0
-                            ? "today"
-                            : difference === 1
-                                ? "tomorrow"
-                                : `in ${difference} days`
-                    }.`,
-                    date: task.dueDate
-                });
-            }
-        } else {
-            generated.push({
-                id: `pending-${task._id}`,
-                taskId: task._id,
-                type: "info",
-                icon: "•",
-                title: "Pending task",
-                message: `"${task.title}" is still pending.`,
-                date: null
-            });
-        }
-    });
-
-    const previous = getSavedNotifications();
-
-    notifications = generated.map((notification) => {
-        const oldNotification = previous.find(
-            (item) => item.id === notification.id
-        );
-
-        return {
-            ...notification,
-            read: oldNotification ? oldNotification.read : false
-        };
-    });
-
-    saveNotifications();
-    renderNotifications();
-}
-
-function formatNotificationDate(dateValue) {
-    if (!dateValue) return "No deadline";
-
-    return formatDate(dateValue);
-}
-
-function renderNotifications() {
-    const list = $("notificationList");
-    const badge = $("notificationBadge");
-    const count = $("notificationCount");
-
-    if (!list || !badge || !count) return;
-
-    const unreadCount = notifications.filter(
-        (notification) => !notification.read
-    ).length;
-
-    badge.textContent = unreadCount > 99 ? "99+" : unreadCount;
-    badge.classList.toggle("hidden", unreadCount === 0);
-
-    count.textContent = unreadCount === 0
-        ? "No new notifications"
-        : `${unreadCount} unread notification(s)`;
-
-    if (notifications.length === 0) {
-        list.innerHTML = `
-            <div class="notification-empty">
-                <span>✓</span>
-                <p>You're all caught up!</p>
-            </div>
-        `;
-        return;
-    }
-
-    list.innerHTML = notifications.map((notification) => `
-        <article
-            class="notification-item ${notification.read ? "" : "unread"}"
-            data-notification-id="${escapeHTML(notification.id)}"
-            data-task-id="${escapeHTML(notification.taskId)}"
-        >
-            <div class="notification-icon ${notification.type}">
-                ${escapeHTML(notification.icon)}
-            </div>
-
-            <div class="notification-content">
-                <h4>${escapeHTML(notification.title)}</h4>
-                <p>${escapeHTML(notification.message)}</p>
-
-                <span class="notification-time">
-                    ${escapeHTML(formatNotificationDate(notification.date))}
-                </span>
-            </div>
-
-            ${
-                notification.read
-                    ? ""
-                    : '<span class="notification-dot"></span>'
-            }
-        </article>
-    `).join("");
-}
-
-function markNotificationAsRead(id) {
-    const notification = notifications.find(
-        (item) => item.id === id
-    );
-
-    if (!notification) return;
-
-    notification.read = true;
-
-    saveNotifications();
-    renderNotifications();
-}
-
-function markAllNotificationsAsRead() {
-    notifications.forEach((notification) => {
-        notification.read = true;
-    });
-
-    saveNotifications();
-    renderNotifications();
-}
-
-async function refreshNotificationTasks() {
-    try {
-        const data = await apiRequest(
-            `${API_URL}?page=1&limit=100`
-        );
-
-        notificationTasks = data.tasks || [];
-
-        generateNotifications(notificationTasks);
-    } catch (error) {
-        console.error("Notification refresh error:", error);
-    }
-}
-
-function setupNotificationCenter() {
-    const bell = $("notificationBell");
-    const panel = $("notificationPanel");
-    const markAllButton = $("markAllRead");
-    const list = $("notificationList");
-
-    if (!bell || !panel || !markAllButton || !list) {
-        console.warn("Notification HTML elements were not found.");
-        return;
-    }
-
-    bell.addEventListener("click", (event) => {
-        event.stopPropagation();
-
-        const isOpen = panel.classList.toggle("show");
-
-        bell.setAttribute("aria-expanded", String(isOpen));
-    });
-
-    document.addEventListener("click", (event) => {
-        if (
-            !panel.contains(event.target) &&
-            !bell.contains(event.target)
-        ) {
-            panel.classList.remove("show");
-            bell.setAttribute("aria-expanded", "false");
-        }
-    });
-
-    markAllButton.addEventListener("click", () => {
-        markAllNotificationsAsRead();
-    });
-
-    list.addEventListener("click", async (event) => {
-        const item = event.target.closest(".notification-item");
-
-        if (!item) return;
-
-        const notificationId = item.dataset.notificationId;
-        const taskId = item.dataset.taskId;
-
-        markNotificationAsRead(notificationId);
-
-        panel.classList.remove("show");
-        bell.setAttribute("aria-expanded", "false");
-
-        if (taskId) {
-            await openEditModal(taskId);
-        }
-    });
-}
-
-// ------------------------------
-// FIELD VALIDATION DESIGN
+// FIELD VALIDATION
 // ------------------------------
 
 function showFieldError(inputId, message) {
     const input = $(inputId);
-
     if (!input) return;
 
     clearFieldError(inputId);
@@ -639,13 +503,11 @@ function showFieldError(inputId, message) {
 
     content.append(title, description);
     error.append(icon, content);
-
     input.insertAdjacentElement("afterend", error);
 }
 
 function clearFieldError(inputId) {
     const input = $(inputId);
-
     if (!input) return;
 
     const error = $(`${inputId}Error`);
@@ -653,19 +515,14 @@ function clearFieldError(inputId) {
     input.classList.remove("input-error");
     input.removeAttribute("aria-invalid");
 
-    if (error) {
-        error.remove();
-    }
+    if (error) error.remove();
 }
 
 function setupTitleValidation(inputId) {
     const input = $(inputId);
-
     if (!input) return;
 
-    input.addEventListener("input", () => {
-        clearFieldError(inputId);
-    });
+    input.addEventListener("input", () => clearFieldError(inputId));
 }
 
 // ------------------------------
@@ -779,18 +636,14 @@ function confirmDialog(message) {
         }
 
         function escapeHandler(event) {
-            if (event.key === "Escape") {
-                closeDialog(false);
-            }
+            if (event.key === "Escape") closeDialog(false);
         }
 
         cancelButton.addEventListener("click", () => closeDialog(false));
         deleteButton.addEventListener("click", () => closeDialog(true));
 
         overlay.addEventListener("click", (event) => {
-            if (event.target === overlay) {
-                closeDialog(false);
-            }
+            if (event.target === overlay) closeDialog(false);
         });
 
         document.addEventListener("keydown", escapeHandler);
@@ -809,7 +662,7 @@ function confirmDialog(message) {
 // ------------------------------
 
 function escapeHTML(value = "") {
-    return String(value).replace(/[&<>"']/g, (character) => {
+    return String(value).replace(/[&<>"']/g, character => {
         const entities = {
             "&": "&amp;",
             "<": "&lt;",
@@ -826,7 +679,6 @@ function formatDate(dateValue) {
     if (!dateValue) return "";
 
     const date = new Date(dateValue);
-
     if (Number.isNaN(date.getTime())) return "";
 
     return date.toLocaleDateString("en-GB", {
@@ -840,7 +692,6 @@ function getDateInputValue(dateValue) {
     if (!dateValue) return "";
 
     const date = new Date(dateValue);
-
     if (Number.isNaN(date.getTime())) return "";
 
     const year = date.getFullYear();
@@ -851,6 +702,8 @@ function getDateInputValue(dateValue) {
 }
 
 function showModal(modal) {
+    if (!modal) return;
+
     modal.classList.add("show");
     modal.setAttribute("aria-hidden", "false");
     document.body.classList.add("modal-open");
@@ -859,12 +712,12 @@ function showModal(modal) {
         'input:not([type="hidden"]), textarea, select'
     );
 
-    if (firstInput) {
-        setTimeout(() => firstInput.focus(), 100);
-    }
+    if (firstInput) setTimeout(() => firstInput.focus(), 100);
 }
 
 function hideModal(modal) {
+    if (!modal) return;
+
     modal.classList.remove("show");
     modal.setAttribute("aria-hidden", "true");
 
@@ -881,25 +734,14 @@ function getPriorityClass(priority) {
 }
 
 // ------------------------------
-// FRONTEND VALIDATION
+// TASK VALIDATION
 // ------------------------------
 
 function validateTask(task) {
-    if (!task.title) {
-        return "Please enter a task title.";
-    }
-
-    if (task.title.length < 3) {
-        return "The title must contain at least 3 characters.";
-    }
-
-    if (task.title.length > 100) {
-        return "The title cannot exceed 100 characters.";
-    }
-
-    if (task.description.length > 500) {
-        return "The description cannot exceed 500 characters.";
-    }
+    if (!task.title) return "Please enter a task title.";
+    if (task.title.length < 3) return "The title must contain at least 3 characters.";
+    if (task.title.length > 100) return "The title cannot exceed 100 characters.";
+    if (task.description.length > 500) return "The description cannot exceed 500 characters.";
 
     if (!["Low", "Medium", "High"].includes(task.priority)) {
         return "Please select a valid priority.";
@@ -979,6 +821,168 @@ async function apiRequest(url, options = {}) {
 }
 
 // ------------------------------
+// PRODUCTIVITY PROGRESS
+// ------------------------------
+
+function renderDashboardProgress(tasks, totalTasks = tasks.length) {
+    const total = Number(totalTasks) || 0;
+    const completed = tasks.filter(task => task.completed).length;
+
+    const pending = Math.max(0, total - completed);
+
+    const percentage = total > 0
+        ? Math.min(100, Math.round((completed / total) * 100))
+        : 0;
+
+    const progressBar = $("progressBar");
+    const progressFill = $("progressFill");
+    const progressPercentage = $("progressPercentage");
+    const progressCompleted = $("progressCompleted");
+    const progressRemaining = $("progressRemaining");
+
+    if (progressFill) {
+        progressFill.style.width = `${percentage}%`;
+    }
+
+    if (progressPercentage) {
+        progressPercentage.textContent = `${percentage}%`;
+    }
+
+    if (progressBar) {
+        progressBar.setAttribute("aria-valuenow", String(percentage));
+        progressBar.setAttribute(
+            "aria-valuetext",
+            `${percentage}% completed`
+        );
+    }
+
+    if (progressCompleted) {
+        progressCompleted.textContent =
+            `${completed} ${completed === 1 ? "task" : "tasks"} completed`;
+    }
+
+    if (progressRemaining) {
+        progressRemaining.textContent =
+            `${pending} ${pending === 1 ? "task" : "tasks"} remaining`;
+    }
+}
+
+// ------------------------------
+// HIGH PRIORITY TASKS
+// SAME DESIGN AS NORMAL TASK LIST
+// ------------------------------
+
+function renderPriorityTasks(tasks) {
+    const container = $("priorityTaskContainer");
+    if (!container) return;
+
+    const priorityTasks = tasks
+        .filter(task => !task.completed && task.priority === "High")
+        .sort((a, b) => {
+            const dateA = a.dueDate
+                ? new Date(a.dueDate).getTime()
+                : Number.MAX_SAFE_INTEGER;
+
+            const dateB = b.dueDate
+                ? new Date(b.dueDate).getTime()
+                : Number.MAX_SAFE_INTEGER;
+
+            return dateA - dateB;
+        })
+        .slice(0, 5);
+
+    if (!priorityTasks.length) {
+        container.innerHTML = `
+            <div class="empty-message">
+                <div style="font-size:28px;margin-bottom:8px;">✓</div>
+                <strong>No priority tasks yet</strong>
+                <p style="margin:7px 0 0;">
+                    High-priority tasks will appear here.
+                </p>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = priorityTasks.map(task => {
+        const dueDate = task.dueDate
+            ? `<span class="due-date">◷ ${escapeHTML(formatDate(task.dueDate))}</span>`
+            : "";
+
+        const description = task.description
+            ? `<p class="task-description">${escapeHTML(task.description)}</p>`
+            : "";
+
+        return `
+            <article class="task-card">
+
+                <input
+                    class="task-check"
+                    type="checkbox"
+                    onchange="toggleTask('${task._id}', this.checked)"
+                    aria-label="Mark task as completed"
+                >
+
+                <div class="task-main">
+
+                    <h3 class="task-title">
+                        ${escapeHTML(task.title)}
+                    </h3>
+
+                    ${description}
+
+                    <div class="task-meta">
+
+                        <span class="pill ${getPriorityClass(task.priority)}">
+                            ${escapeHTML(task.priority || "High")}
+                        </span>
+
+                        <span class="pill category-pill">
+                            ${escapeHTML(task.category || "Other")}
+                        </span>
+
+                        <span class="pill"
+                            style="background:#f1f2f6;color:#747990;">
+                            Pending
+                        </span>
+
+                        ${dueDate}
+
+                    </div>
+                </div>
+
+                <div class="task-actions">
+
+                    <button
+                        type="button"
+                        class="small-btn"
+                        onclick="openEditModal('${task._id}')"
+                    >
+                        Edit
+                    </button>
+
+                    <button
+                        type="button"
+                        class="small-btn delete"
+                        onclick="deleteTask('${task._id}')"
+                    >
+                        Delete
+                    </button>
+
+                </div>
+
+            </article>
+        `;
+    }).join("");
+}
+
+// The priority section uses the same inline actions
+// as the normal task list. No additional listeners are needed.
+function setupPriorityTaskActions() {
+    // Actions are handled by toggleTask, openEditModal and deleteTask.
+}
+
+// ------------------------------
 // STATISTICS
 // ------------------------------
 
@@ -989,7 +993,7 @@ async function loadStatistics() {
         const tasks = data.tasks || [];
         const total = data.totalTasks ?? tasks.length;
 
-        const completed = tasks.filter((task) => task.completed).length;
+        const completed = tasks.filter(task => task.completed).length;
         const pending = Math.max(0, total - completed);
 
         const rate = total > 0
@@ -1000,9 +1004,85 @@ async function loadStatistics() {
         $("completedTasks").textContent = completed;
         $("pendingTasks").textContent = pending;
         $("completionRate").textContent = `${rate}%`;
+
+        renderDashboardProgress(tasks, total);
+        renderPriorityTasks(tasks);
     } catch (error) {
         console.error("Statistics error:", error);
     }
+}
+
+// ------------------------------
+// SORT CONTROL
+// ------------------------------
+
+function createSortControl() {
+    if (!taskContainer || !taskContainer.parentNode) return;
+
+    const wrapper = document.createElement("div");
+    wrapper.id = "sortWrapper";
+
+    Object.assign(wrapper.style, {
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        gap: "10px",
+        margin: "0 0 18px",
+        flexWrap: "wrap"
+    });
+
+    const label = document.createElement("label");
+    label.textContent = "Sort by:";
+    label.htmlFor = "sortSelect";
+
+    Object.assign(label.style, {
+        fontSize: "13px",
+        fontWeight: "600",
+        color: "#646980"
+    });
+
+    sortSelect = document.createElement("select");
+    sortSelect.id = "sortSelect";
+
+    const options = [
+        { value: "newest", text: "Newest first" },
+        { value: "oldest", text: "Oldest first" },
+        { value: "dueDateNearest", text: "Due date: Nearest first" },
+        { value: "dueDateFarthest", text: "Due date: Farthest first" },
+        { value: "dueDate", text: "Due date" },
+        { value: "priority", text: "Priority" },
+        { value: "alphabetical", text: "Alphabetical (A-Z)" }
+    ];
+
+    options.forEach(option => {
+        const element = document.createElement("option");
+        element.value = option.value;
+        element.textContent = option.text;
+        sortSelect.appendChild(element);
+    });
+
+    Object.assign(sortSelect.style, {
+        padding: "10px 14px",
+        border: "1px solid #e4e6ed",
+        borderRadius: "8px",
+        background: "#fff",
+        color: "#33384d",
+        fontSize: "13px",
+        fontWeight: "600",
+        cursor: "pointer",
+        minWidth: "210px"
+    });
+
+    sortSelect.value = currentSort;
+
+    sortSelect.addEventListener("change", () => {
+        currentSort = sortSelect.value;
+        currentPage = 1;
+        getTasks();
+    });
+
+    wrapper.append(label, sortSelect);
+    taskContainer.parentNode.insertBefore(wrapper, taskContainer);
 }
 
 // ------------------------------
@@ -1082,7 +1162,7 @@ function renderTasks(tasks) {
         return;
     }
 
-    taskContainer.innerHTML = tasks.map((task) => {
+    taskContainer.innerHTML = tasks.map(task => {
         const completedClass = task.completed ? "is-completed" : "";
 
         const dueDate = task.dueDate
@@ -1159,13 +1239,11 @@ createTaskBtn.addEventListener("click", () => {
 closeCreateModal.addEventListener("click", () => hideModal(createModal));
 cancelCreate.addEventListener("click", () => hideModal(createModal));
 
-createModal.addEventListener("click", (event) => {
-    if (event.target === createModal) {
-        hideModal(createModal);
-    }
+createModal.addEventListener("click", event => {
+    if (event.target === createModal) hideModal(createModal);
 });
 
-taskForm.addEventListener("submit", async (event) => {
+taskForm.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (isCreating) return;
@@ -1177,10 +1255,7 @@ taskForm.addEventListener("submit", async (event) => {
 
     if (validationError) {
         if (validationError.includes("at least 3 characters")) {
-            showFieldError(
-                "title",
-                "Please enter at least 3 characters."
-            );
+            showFieldError("title", "Please enter at least 3 characters.");
         } else if (validationError.includes("title")) {
             showFieldError("title", validationError);
         } else {
@@ -1250,13 +1325,11 @@ async function openEditModal(id) {
 $("closeModal").addEventListener("click", () => hideModal(editModal));
 $("cancelEdit").addEventListener("click", () => hideModal(editModal));
 
-editModal.addEventListener("click", (event) => {
-    if (event.target === editModal) {
-        hideModal(editModal);
-    }
+editModal.addEventListener("click", event => {
+    if (event.target === editModal) hideModal(editModal);
 });
 
-editTaskForm.addEventListener("submit", async (event) => {
+editTaskForm.addEventListener("submit", async event => {
     event.preventDefault();
 
     if (isUpdating) return;
@@ -1269,10 +1342,7 @@ editTaskForm.addEventListener("submit", async (event) => {
 
     if (validationError) {
         if (validationError.includes("at least 3 characters")) {
-            showFieldError(
-                "editTitle",
-                "Please enter at least 3 characters."
-            );
+            showFieldError("editTitle", "Please enter at least 3 characters.");
         } else if (validationError.includes("title")) {
             showFieldError("editTitle", validationError);
         } else {
@@ -1282,9 +1352,7 @@ editTaskForm.addEventListener("submit", async (event) => {
         return;
     }
 
-    const saveButton = editTaskForm.querySelector(
-        'button[type="submit"]'
-    );
+    const saveButton = editTaskForm.querySelector('button[type="submit"]');
 
     isUpdating = true;
 
@@ -1426,7 +1494,6 @@ $("nextBtn").addEventListener("click", () => {
 async function loadCalendar() {
     const year = calendarDate.getFullYear();
     const month = String(calendarDate.getMonth() + 1).padStart(2, "0");
-
     const monthString = `${year}-${month}`;
 
     $("calendarMonth").textContent =
@@ -1451,9 +1518,7 @@ async function loadCalendar() {
 function renderCalendar() {
     const calendarGrid = $("calendarGrid");
 
-    calendarGrid.querySelectorAll(".calendar-day").forEach((day) => {
-        day.remove();
-    });
+    calendarGrid.querySelectorAll(".calendar-day").forEach(day => day.remove());
 
     const year = calendarDate.getFullYear();
     const month = calendarDate.getMonth();
@@ -1488,9 +1553,7 @@ function renderCalendar() {
         const dayCell = document.createElement("div");
         dayCell.className = "calendar-day";
 
-        if (dateString === todayString) {
-            dayCell.classList.add("today");
-        }
+        if (dateString === todayString) dayCell.classList.add("today");
 
         const dayNumber = document.createElement("div");
         dayNumber.className = "day-number";
@@ -1498,12 +1561,12 @@ function renderCalendar() {
 
         dayCell.appendChild(dayNumber);
 
-        const tasksForDay = calendarTasks.filter((task) => {
+        const tasksForDay = calendarTasks.filter(task => {
             if (!task.dueDate) return false;
             return getDateInputValue(task.dueDate) === dateString;
         });
 
-        tasksForDay.forEach((task) => {
+        tasksForDay.forEach(task => {
             const taskButton = document.createElement("button");
             taskButton.className = "calendar-task";
 
@@ -1542,7 +1605,7 @@ $("nextMonth").addEventListener("click", () => {
 // KEYBOARD
 // ------------------------------
 
-document.addEventListener("keydown", (event) => {
+document.addEventListener("keydown", event => {
     if (event.key === "Escape") {
         hideModal(createModal);
         hideModal(editModal);
@@ -1576,6 +1639,7 @@ async function initializeApp() {
     setupTitleValidation("editTitle");
 
     setupNotificationCenter();
+    setupPriorityTaskActions();
 
     updateTodayLabel();
 
@@ -1604,18 +1668,15 @@ function closeProfileDropdown() {
 }
 
 if (profileMenuToggle && profileDropdown) {
-    profileMenuToggle.addEventListener("click", (event) => {
+    profileMenuToggle.addEventListener("click", event => {
         event.stopPropagation();
 
         const isOpen = profileDropdown.classList.toggle("show");
 
-        profileMenuToggle.setAttribute(
-            "aria-expanded",
-            String(isOpen)
-        );
+        profileMenuToggle.setAttribute("aria-expanded", String(isOpen));
     });
 
-    document.addEventListener("click", (event) => {
+    document.addEventListener("click", event => {
         if (
             !profileDropdown.contains(event.target) &&
             !profileMenuToggle.contains(event.target)
@@ -1624,15 +1685,13 @@ if (profileMenuToggle && profileDropdown) {
         }
     });
 
-    document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
-            closeProfileDropdown();
-        }
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") closeProfileDropdown();
     });
 }
 
 // ------------------------------
-// CUSTOM LOGOUT CONFIRMATION
+// LOGOUT CONFIRMATION
 // ------------------------------
 
 const logoutModal = $("logoutModal");
@@ -1653,7 +1712,7 @@ if (cancelLogout && logoutModal) {
 }
 
 if (logoutModal) {
-    logoutModal.addEventListener("click", (event) => {
+    logoutModal.addEventListener("click", event => {
         if (event.target === logoutModal) {
             logoutModal.classList.remove("show");
         }
@@ -1664,7 +1723,6 @@ if (confirmLogout) {
     confirmLogout.addEventListener("click", () => {
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem("taskflowUser");
-
         window.location.href = "./login.html";
     });
 }
@@ -1675,7 +1733,6 @@ if (confirmLogout) {
 
 function displayUserProfile() {
     const savedUser = localStorage.getItem("taskflowUser");
-
     const profileName = $("profileName");
     const profileAvatar = $("profileAvatar");
 
@@ -1686,7 +1743,6 @@ function displayUserProfile() {
 
         if (user.name) {
             profileName.textContent = user.name;
-
             profileAvatar.textContent =
                 user.name.trim().charAt(0).toUpperCase() || "U";
         }
@@ -1708,7 +1764,6 @@ function displayDashboardGreeting() {
     if (!greetingTitle || !greetingMessage) return;
 
     let userName = "there";
-
     const savedUser = localStorage.getItem("taskflowUser");
 
     if (savedUser) {
