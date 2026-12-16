@@ -3,7 +3,6 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
-const nodemailer = require("nodemailer");
 
 const User = require("../models/User");
 const { protect } = require("../middleware/authMiddleware");
@@ -44,21 +43,67 @@ function validatePassword(password) {
     return null;
 }
 
-// EMAIL TRANSPORT - BREVO SMTP
-function createEmailTransporter() {
-    return nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: 587,
-        secure: false,
-        requireTLS: true,
-        auth: {
-            user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASSWORD
-        },
-        tls: {
-            minVersion: "TLSv1.2"
+// SEND EMAIL - BREVO HTTP API (HTTPS, PORT 443)
+async function sendBrevoEmail({ to, toName, subject, html }) {
+    const apiKey = process.env.BREVO_API_KEY;
+    const senderEmail = process.env.EMAIL_FROM;
+
+    if (!apiKey) {
+        throw new Error("BREVO_API_KEY is not configured");
+    }
+
+    if (!senderEmail) {
+        throw new Error("EMAIL_FROM is not configured");
+    }
+
+    const response = await fetch(
+        "https://api.brevo.com/v3/smtp/email",
+        {
+            method: "POST",
+            headers: {
+                "accept": "application/json",
+                "api-key": apiKey,
+                "content-type": "application/json"
+            },
+            body: JSON.stringify({
+                sender: {
+                    name: "TaskFlow",
+                    email: senderEmail
+                },
+                to: [{
+                    email: to,
+                    name: toName
+                }],
+                subject,
+                htmlContent: html
+            })
         }
-    });
+    );
+
+    const responseText = await response.text();
+    let responseData = {};
+
+    try {
+        responseData = responseText
+            ? JSON.parse(responseText)
+            : {};
+    } catch {
+        responseData = { message: responseText };
+    }
+
+    if (!response.ok) {
+        const error = new Error(
+            responseData.message ||
+            `Brevo API request failed with status ${response.status}`
+        );
+
+        error.status = response.status;
+        error.response = responseData;
+
+        throw error;
+    }
+
+    return responseData;
 }
 
 // REGISTER
@@ -244,19 +289,28 @@ router.post("/forgot-password", async (req, res, next) => {
         }
 
         const safeFrontendUrl = frontendUrl.replace(/\/+$/, "");
+
         const resetUrl =
             `${safeFrontendUrl}/html/reset-password.html?token=${resetToken}`;
 
-        const transporter = createEmailTransporter();
+        const safeName = String(user.name).replace(
+            /[&<>"']/g,
+            character => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            }[character])
+        );
 
-        const safeName = String(user.name).replace(/[&<>"']/g, character => ({
-            "&": "&amp;", "<": "&lt;", ">": "&gt;",
-            '"': "&quot;", "'": "&#39;"
-        }[character]));
+        console.log(
+            "Password reset: sending email through Brevo API..."
+        );
 
-        await transporter.sendMail({
-            from: process.env.EMAIL_FROM,
+        await sendBrevoEmail({
             to: user.email,
+            toName: safeName,
             subject: "TaskFlow - Reset Your Password",
 
             html: `
@@ -285,16 +339,19 @@ router.post("/forgot-password", async (req, res, next) => {
             `
         });
 
+        console.log("Password reset email accepted by Brevo.");
+
         return res.status(200).json({
             success: true,
             message: successMessage
         });
 
-       } catch (error) {
+    } catch (error) {
         console.error("FORGOT PASSWORD ERROR:", {
             message: error.message,
             code: error.code,
-            command: error.command
+            status: error.status,
+            response: error.response
         });
 
         next(error);
